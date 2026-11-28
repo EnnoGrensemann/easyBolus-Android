@@ -37,8 +37,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import de.easybolus.domain.CsvExporter
 import de.easybolus.ui.MainViewModel
 import de.easybolus.ui.bolus.BolusAndEntrySheet
+import android.content.Intent
+import androidx.core.util.Consumer
+import de.easybolus.notification.PendingSplitBolus
+import de.easybolus.notification.PendingSplitStore
+import de.easybolus.notification.SplitBolusScheduler
 import de.easybolus.ui.bolus.BolusReminderData
 import de.easybolus.ui.bolus.BolusReminderDialog
+import de.easybolus.ui.bolus.PendingSplitConfirmDialog
 import de.easybolus.ui.diary.DiaryScreen
 import de.easybolus.ui.home.HomeScreen
 import de.easybolus.ui.reports.ReportsScreen
@@ -79,6 +85,21 @@ private fun EasyBolusRoot(
     var currentScreen by remember { mutableStateOf(AppScreen.HOME) }
     var showBolusSheet by remember { mutableStateOf(false) }
     var bolusReminder by remember { mutableStateOf<BolusReminderData?>(null) }
+    var activePendingSplit by remember {
+        val initialId = activity.intent?.getIntExtra(SplitBolusScheduler.EXTRA_OPEN_SPLIT_ID, -1) ?: -1
+        mutableStateOf(if (initialId > 0) PendingSplitStore.getById(context, initialId) else null)
+    }
+
+    DisposableEffect(activity) {
+        val listener = Consumer<Intent> { newIntent ->
+            val id = newIntent.getIntExtra(SplitBolusScheduler.EXTRA_OPEN_SPLIT_ID, -1)
+            if (id > 0) {
+                activePendingSplit = PendingSplitStore.getById(context, id)
+            }
+        }
+        activity.addOnNewIntentListener(listener)
+        onDispose { activity.removeOnNewIntentListener(listener) }
+    }
 
     val isDark = isEasyBolusDarkTheme(settings.themeMode)
 
@@ -216,8 +237,8 @@ private fun EasyBolusRoot(
                 currentCob = homeState.currentCob,
                 settings = settings,
                 onDismiss = { showBolusSheet = false },
-                onSaveBolusAndCarbs = { bolus, carbs, note, bg, timestampMillis ->
-                    viewModel.saveBolusAndCarbs(bolus, carbs, note, bg, timestampMillis)
+                onSaveBolusAndCarbs = { bolus, carbs, note, bg, timestampMillis, carbSpeed ->
+                    viewModel.saveBolusAndCarbs(bolus, carbs, note, bg, timestampMillis, carbSpeed)
                     if (bolus > 0.0) {
                         bolusReminder = BolusReminderData(
                             bolusUnits = bolus,
@@ -225,8 +246,8 @@ private fun EasyBolusRoot(
                         )
                     }
                 },
-                onSaveSplitBolus = { part1, part2, delayMinutes, carbs, note, bg, timestampMillis ->
-                    viewModel.saveSplitBolus(part1, part2, delayMinutes, carbs, note, bg, timestampMillis)
+                onSaveSplitBolus = { part1, part2, delayMinutes, carbs, note, bg, timestampMillis, carbSpeed ->
+                    viewModel.saveSplitBolus(part1, part2, delayMinutes, carbs, note, bg, timestampMillis, carbSpeed)
                     if (part1 > 0.0) {
                         bolusReminder = BolusReminderData(
                             bolusUnits = part1,
@@ -234,8 +255,8 @@ private fun EasyBolusRoot(
                         )
                     }
                 },
-                onAddQuickEntry = { type, bolus, carbs, basal, note, timestampMillis ->
-                    viewModel.addQuickEntry(type, bolus, carbs, basal, note, timestampMillis)
+                onAddQuickEntry = { type, bolus, carbs, basal, note, timestampMillis, carbSpeed ->
+                    viewModel.addQuickEntry(type, bolus, carbs, basal, note, timestampMillis, carbSpeed)
                     if (bolus != null && bolus > 0.0) {
                         bolusReminder = BolusReminderData(
                             bolusUnits = bolus,
@@ -246,6 +267,26 @@ private fun EasyBolusRoot(
                 onSaveManualGlucose = { mgDl, timestampMillis ->
                     viewModel.saveManualGlucose(mgDl, timestampMillis)
                 }
+            )
+        }
+
+        activePendingSplit?.let { pendingSplit ->
+            PendingSplitConfirmDialog(
+                split = pendingSplit,
+                penStepSize = settings.penStepSize,
+                onConfirm = { adjusted ->
+                    viewModel.confirmPendingSplit(pendingSplit.id, adjusted)
+                    activePendingSplit = null
+                },
+                onSnooze30Min = { adjusted ->
+                    viewModel.snoozePendingSplit(pendingSplit.id, adjusted)
+                    activePendingSplit = null
+                },
+                onDismissSplit = {
+                    viewModel.dismissPendingSplit(pendingSplit.id)
+                    activePendingSplit = null
+                },
+                onCloseDialog = { activePendingSplit = null }
             )
         }
 

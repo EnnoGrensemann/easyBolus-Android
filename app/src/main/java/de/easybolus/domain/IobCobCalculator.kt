@@ -64,7 +64,8 @@ object IobCobCalculator {
 
     /**
      * Einfache lineare COB-Berechnung für die Anzeige im Badge & Chart
-     * (wird NICHT vom Bolus abgezogen).
+     * (wird NICHT vom Bolus abgezogen). Berücksichtigt schnelle (1,5 h), normale (Standard)
+     * und langsame (5,0 h) Kohlenhydrate.
      */
     fun calculateLinearCob(
         entries: List<DiaryEntryEntity>,
@@ -72,10 +73,15 @@ object IobCobCalculator {
         absorptionHours: Double
     ): Double {
         if (absorptionHours <= 0.0) return 0.0
-        val durationMillis = absorptionHours * 3600_000.0
         return entries.sumOf { entry ->
             val carbs = entry.carbsGrams ?: return@sumOf 0.0
             if (carbs <= 0.0 || entry.timestampMillis > atTimeMillis) return@sumOf 0.0
+            val effectiveHours = when (entry.carbSpeed) {
+                de.easybolus.data.local.CarbSpeed.FAST -> de.easybolus.data.local.CarbSpeed.FAST.absorptionHours
+                de.easybolus.data.local.CarbSpeed.SLOW -> de.easybolus.data.local.CarbSpeed.SLOW.absorptionHours
+                else -> absorptionHours
+            }
+            val durationMillis = effectiveHours * 3600_000.0
             val elapsed = (atTimeMillis - entry.timestampMillis).toDouble()
             val remainingRatio = max(0.0, 1.0 - (elapsed / durationMillis))
             carbs * remainingRatio

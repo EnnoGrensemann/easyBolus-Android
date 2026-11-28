@@ -40,6 +40,33 @@ class IobCobCalculatorTest {
     }
 
     @Test
+    fun calculatesLinearCobWithCarbSpeed() {
+        val t0 = 1_000_000_000L
+        val fastEntry = listOf(
+            DiaryEntryEntity(
+                timestampMillis = t0,
+                type = DiaryEntryType.CARBS,
+                carbsGrams = 60.0,
+                carbSpeed = de.easybolus.data.local.CarbSpeed.FAST
+            )
+        )
+        // FAST = 1.5h -> nach 45 Min (0.75h) -> 30.0 g, nach 90 Min -> 0.0 g
+        assertEquals(30.0, IobCobCalculator.calculateLinearCob(fastEntry, t0 + 45 * 60_000L, 3.0), 0.001)
+        assertEquals(0.0, IobCobCalculator.calculateLinearCob(fastEntry, t0 + 90 * 60_000L, 3.0), 0.001)
+
+        val slowEntry = listOf(
+            DiaryEntryEntity(
+                timestampMillis = t0,
+                type = DiaryEntryType.CARBS,
+                carbsGrams = 50.0,
+                carbSpeed = de.easybolus.data.local.CarbSpeed.SLOW
+            )
+        )
+        // SLOW = 5.0h -> nach 2.5h (150 Min) -> 25.0 g
+        assertEquals(25.0, IobCobCalculator.calculateLinearCob(slowEntry, t0 + 150 * 60_000L, 3.0), 0.001)
+    }
+
+    @Test
     fun calculatesExponentialIobCurve() {
         val t0 = 1_000_000_000L
         val entries = listOf(

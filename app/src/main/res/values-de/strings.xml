@@ -282,5 +282,10 @@
     <string name="notif_split_action_confirm">Jetzt gespritzt</string>
     <string name="notif_split_action_snooze">+30 Min</string>
     <string name="notif_split_action_dismiss">Verwerfen</string>
-    <string name="car_action_refresh">Aktualisieren</string>
+    <string name="calc_details_toggle">Berechnung</string>
+    <string name="split_dialog_title">Split-Bolus anpassen</string>
+    <string name="split_dialog_subtitle">Teil 2 deiner %1$s-Dosis</string>
+    <string name="carb_speed_fast_cd">Schnelle KH (1,5 h)</string>
+    <string name="carb_speed_normal_cd">Normale KH (3,0 h)</string>
+    <string name="carb_speed_slow_cd">Langsame KH (5,0 h)</string>
 </resources>

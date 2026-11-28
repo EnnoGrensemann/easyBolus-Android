@@ -44,6 +44,12 @@ enum class DiaryEntryType(val label: String) {
     NOTE("Notiz")
 }
 
+enum class CarbSpeed(val absorptionHours: Double) {
+    FAST(1.5),
+    NORMAL(3.0),
+    SLOW(5.0)
+}
+
 @Entity(tableName = "glucose_readings")
 data class GlucoseReadingEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -64,5 +70,6 @@ data class DiaryEntryEntity(
     val basalUnits: Double? = null,
     val note: String? = null,
     val bgAtTimeMgDl: Int? = null,
-    val trendAtTime: TrendArrow? = null
+    val trendAtTime: TrendArrow? = null,
+    val carbSpeed: CarbSpeed? = null
 )

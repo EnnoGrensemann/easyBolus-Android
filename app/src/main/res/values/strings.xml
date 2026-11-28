@@ -282,5 +282,10 @@
     <string name="notif_split_action_confirm">Injected now</string>
     <string name="notif_split_action_snooze">+30 min</string>
     <string name="notif_split_action_dismiss">Dismiss</string>
-    <string name="car_action_refresh">Refresh</string>
+    <string name="calc_details_toggle">Details</string>
+    <string name="split_dialog_title">Adjust split bolus</string>
+    <string name="split_dialog_subtitle">Part 2 of your %1$s dose</string>
+    <string name="carb_speed_fast_cd">Fast carbs (1.5 h)</string>
+    <string name="carb_speed_normal_cd">Normal carbs (3.0 h)</string>
+    <string name="carb_speed_slow_cd">Slow carbs (5.0 h)</string>
 </resources>

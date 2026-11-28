@@ -108,6 +108,7 @@ object SplitBolusScheduler {
     const val ACTION_SNOOZE_SPLIT = "de.easybolus.ACTION_SNOOZE_SPLIT"
     const val ACTION_DISMISS_SPLIT = "de.easybolus.ACTION_DISMISS_SPLIT"
     const val EXTRA_SPLIT_ID = "extra_split_id"
+    const val EXTRA_OPEN_SPLIT_ID = "extra_open_split_id"
     private const val SNOOZE_MINUTES = 30
 
     fun schedule(
@@ -134,13 +135,44 @@ object SplitBolusScheduler {
         return split
     }
 
-    fun snooze30Min(context: Context, splitId: Int) {
+    fun snooze30Min(context: Context, splitId: Int, customUnits: Double? = null) {
         val appContext = context.applicationContext
         val existing = PendingSplitStore.getById(appContext, splitId) ?: return
-        val updated = existing.copy(dueAtMillis = System.currentTimeMillis() + SNOOZE_MINUTES * 60_000L)
+        val updated = existing.copy(
+            part2Units = customUnits ?: existing.part2Units,
+            dueAtMillis = System.currentTimeMillis() + SNOOZE_MINUTES * 60_000L
+        )
         PendingSplitStore.save(appContext, updated)
         NotificationManagerCompat.from(appContext).cancel(splitId)
         scheduleAlarm(appContext, updated)
+    }
+
+    suspend fun confirmSplitNow(context: Context, splitId: Int, customUnits: Double? = null) {
+        val appContext = context.applicationContext
+        val split = PendingSplitStore.getById(appContext, splitId)
+        NotificationManagerCompat.from(appContext).cancel(splitId)
+        if (split == null) return
+
+        val finalUnits = (customUnits ?: split.part2Units).coerceAtLeast(0.0)
+        if (finalUnits > 0.0) {
+            val dao = EasyBolusDatabase.getInstance(appContext).dao()
+            val latestBg = dao.getLatestGlucose()
+            val baseNote = split.note?.takeIf { it.isNotBlank() }
+            val combinedNote = if (baseNote != null) "$baseNote [Split 2/2]" else "[Split 2/2]"
+            dao.insertDiaryEntry(
+                DiaryEntryEntity(
+                    timestampMillis = System.currentTimeMillis(),
+                    type = DiaryEntryType.BOLUS,
+                    bolusUnits = finalUnits,
+                    note = combinedNote,
+                    bgAtTimeMgDl = latestBg?.mgDl ?: split.bgAtTimeMgDl,
+                    trendAtTime = latestBg?.trendArrow
+                )
+            )
+            EasyBolusNotifier.resetCorrectionTimerOnBolus(appContext)
+        }
+        PendingSplitStore.remove(appContext, splitId)
+        EasyBolusNotifier.refreshAll(appContext, evaluateCorrection = false)
     }
 
     private fun scheduleAlarm(appContext: Context, split: PendingSplitBolus) {
@@ -200,30 +232,10 @@ class SplitBolusReceiver : BroadcastReceiver() {
                 showReminderNotification(context, split)
             }
             SplitBolusScheduler.ACTION_CONFIRM_SPLIT -> {
-                val split = PendingSplitStore.getById(context, splitId)
-                NotificationManagerCompat.from(context).cancel(splitId)
-                if (split == null) return
-
                 val pendingResult = goAsync()
                 scope.launch {
                     try {
-                        val dao = EasyBolusDatabase.getInstance(context).dao()
-                        val latestBg = dao.getLatestGlucose()
-                        val baseNote = split.note?.takeIf { it.isNotBlank() }
-                        val combinedNote = if (baseNote != null) "$baseNote [Split 2/2]" else "[Split 2/2]"
-                        dao.insertDiaryEntry(
-                            DiaryEntryEntity(
-                                timestampMillis = System.currentTimeMillis(),
-                                type = DiaryEntryType.BOLUS,
-                                bolusUnits = split.part2Units,
-                                note = combinedNote,
-                                bgAtTimeMgDl = latestBg?.mgDl ?: split.bgAtTimeMgDl,
-                                trendAtTime = latestBg?.trendArrow
-                            )
-                        )
-                        PendingSplitStore.remove(context, splitId)
-                        EasyBolusNotifier.resetCorrectionTimerOnBolus(context)
-                        EasyBolusNotifier.refreshAll(context, evaluateCorrection = false)
+                        SplitBolusScheduler.confirmSplitNow(context, splitId)
                     } finally {
                         pendingResult.finish()
                     }
@@ -258,6 +270,7 @@ class SplitBolusReceiver : BroadcastReceiver() {
             split.id,
             Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(SplitBolusScheduler.EXTRA_OPEN_SPLIT_ID, split.id)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )

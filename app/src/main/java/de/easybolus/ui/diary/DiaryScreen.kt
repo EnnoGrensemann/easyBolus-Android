@@ -28,6 +28,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Grain
+import androidx.compose.material.icons.filled.Icecream
+import androidx.compose.material.icons.filled.LocalPizza
 import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.Vaccines
 import androidx.compose.material3.AlertDialog
@@ -59,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.easybolus.R
+import de.easybolus.data.local.CarbSpeed
 import de.easybolus.data.local.DiaryEntryEntity
 import de.easybolus.data.local.DiaryEntryType
 import de.easybolus.data.local.TrendArrow
@@ -449,15 +452,39 @@ private fun TimelineGroupRow(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                Text(
-                    text = primaryText,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    style = TextStyle(
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        fontFeatureSettings = "tnum"
+                val carbSpeed = group.entries.firstNotNullOfOrNull { it.carbSpeed }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = primaryText,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        style = TextStyle(
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFeatureSettings = "tnum"
+                        )
                     )
-                )
+                    if (carbSpeed == CarbSpeed.FAST || carbSpeed == CarbSpeed.SLOW) {
+                        Icon(
+                            imageVector = if (carbSpeed == CarbSpeed.FAST) {
+                                Icons.Default.Icecream
+                            } else {
+                                Icons.Default.LocalPizza
+                            },
+                            contentDescription = stringResource(
+                                if (carbSpeed == CarbSpeed.FAST) {
+                                    R.string.carb_speed_fast_cd
+                                } else {
+                                    R.string.carb_speed_slow_cd
+                                }
+                            ),
+                            tint = CarbsMarkerOrange,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
 
                 if (subtitleNotes.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(4.dp))

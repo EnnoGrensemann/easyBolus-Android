@@ -7,6 +7,9 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+
 class Converters {
     @TypeConverter
     fun fromTrendArrow(value: TrendArrow?): String? = value?.name
@@ -21,11 +24,18 @@ class Converters {
     @TypeConverter
     fun toDiaryEntryType(value: String): DiaryEntryType =
         runCatching { DiaryEntryType.valueOf(value) }.getOrDefault(DiaryEntryType.NOTE)
+
+    @TypeConverter
+    fun fromCarbSpeed(value: CarbSpeed?): String? = value?.name
+
+    @TypeConverter
+    fun toCarbSpeed(value: String?): CarbSpeed? =
+        value?.let { runCatching { CarbSpeed.valueOf(it) }.getOrNull() }
 }
 
 @Database(
     entities = [GlucoseReadingEntity::class, DiaryEntryEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -36,13 +46,22 @@ abstract class EasyBolusDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: EasyBolusDatabase? = null
 
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE diary_entries ADD COLUMN carbSpeed TEXT")
+            }
+        }
+
         fun getInstance(context: Context): EasyBolusDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     EasyBolusDatabase::class.java,
                     "easybolus.db"
-                ).build().also { INSTANCE = it }
+                )
+                    .addMigrations(MIGRATION_1_2)
+                    .build()
+                    .also { INSTANCE = it }
             }
         }
     }

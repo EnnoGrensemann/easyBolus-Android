@@ -246,7 +246,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         carbsGrams: Double,
         note: String?,
         bgAtTime: Int?,
-        timestampMillis: Long = System.currentTimeMillis()
+        timestampMillis: Long = System.currentTimeMillis(),
+        carbSpeed: de.easybolus.data.local.CarbSpeed = de.easybolus.data.local.CarbSpeed.NORMAL
     ) {
         viewModelScope.launch {
             val state = homeUiState.value
@@ -294,7 +295,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         carbsGrams = carbsGrams,
                         note = if (bolusUnits <= 0.0) note?.takeIf { it.isNotBlank() } else null,
                         bgAtTimeMgDl = bg,
-                        trendAtTime = trend
+                        trendAtTime = trend,
+                        carbSpeed = carbSpeed
                     )
                 )
             }
@@ -309,7 +311,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         carbsGrams: Double,
         note: String?,
         bgAtTime: Int?,
-        timestampMillis: Long = System.currentTimeMillis()
+        timestampMillis: Long = System.currentTimeMillis(),
+        carbSpeed: de.easybolus.data.local.CarbSpeed = de.easybolus.data.local.CarbSpeed.NORMAL
     ) {
         viewModelScope.launch {
             val state = homeUiState.value
@@ -359,7 +362,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         carbsGrams = carbsGrams,
                         note = if (part1Units <= 0.0) cleanNote else null,
                         bgAtTimeMgDl = bg,
-                        trendAtTime = trend
+                        trendAtTime = trend,
+                        carbSpeed = carbSpeed
                     )
                 )
             }
@@ -377,13 +381,36 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun confirmPendingSplit(splitId: Int, adjustedUnits: Double) {
+        viewModelScope.launch {
+            de.easybolus.notification.SplitBolusScheduler.confirmSplitNow(
+                context = getApplication(),
+                splitId = splitId,
+                customUnits = adjustedUnits
+            )
+        }
+    }
+
+    fun snoozePendingSplit(splitId: Int, adjustedUnits: Double) {
+        de.easybolus.notification.SplitBolusScheduler.snooze30Min(
+            context = getApplication(),
+            splitId = splitId,
+            customUnits = adjustedUnits
+        )
+    }
+
+    fun dismissPendingSplit(splitId: Int) {
+        de.easybolus.notification.SplitBolusScheduler.cancel(getApplication(), splitId)
+    }
+
     fun addQuickEntry(
         type: DiaryEntryType,
         bolusUnits: Double? = null,
         carbsGrams: Double? = null,
         basalUnits: Double? = null,
         note: String? = null,
-        timestampMillis: Long = System.currentTimeMillis()
+        timestampMillis: Long = System.currentTimeMillis(),
+        carbSpeed: de.easybolus.data.local.CarbSpeed? = null
     ) {
         viewModelScope.launch {
             val state = homeUiState.value
@@ -400,7 +427,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     basalUnits = basalUnits,
                     note = note?.takeIf { it.isNotBlank() },
                     bgAtTimeMgDl = matchedReading?.mgDl,
-                    trendAtTime = matchedReading?.trendArrow
+                    trendAtTime = matchedReading?.trendArrow,
+                    carbSpeed = carbSpeed
                 )
             )
             if ((bolusUnits ?: 0.0) > 0.0) {

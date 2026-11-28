@@ -1,6 +1,7 @@
 package de.easybolus.ui.bolus
 
 import android.app.TimePickerDialog
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,9 +26,15 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Icecream
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.LocalPizza
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -61,6 +68,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.easybolus.R
+import de.easybolus.data.local.CarbSpeed
 import de.easybolus.data.local.DiaryEntryType
 import de.easybolus.data.settings.CarbFactorMode
 import de.easybolus.data.settings.GlucoseUnit
@@ -84,9 +92,9 @@ fun BolusAndEntrySheet(
     currentCob: Double = 0.0,
     settings: UserSettings,
     onDismiss: () -> Unit,
-    onSaveBolusAndCarbs: (bolusUnits: Double, carbsGrams: Double, note: String?, bgAtTime: Int?, timestampMillis: Long) -> Unit,
-    onSaveSplitBolus: (part1Units: Double, part2Units: Double, delayMinutes: Int, carbsGrams: Double, note: String?, bgAtTime: Int?, timestampMillis: Long) -> Unit,
-    onAddQuickEntry: (type: DiaryEntryType, bolus: Double?, carbs: Double?, basal: Double?, note: String?, timestampMillis: Long) -> Unit,
+    onSaveBolusAndCarbs: (bolusUnits: Double, carbsGrams: Double, note: String?, bgAtTime: Int?, timestampMillis: Long, carbSpeed: CarbSpeed) -> Unit,
+    onSaveSplitBolus: (part1Units: Double, part2Units: Double, delayMinutes: Int, carbsGrams: Double, note: String?, bgAtTime: Int?, timestampMillis: Long, carbSpeed: CarbSpeed) -> Unit,
+    onAddQuickEntry: (type: DiaryEntryType, bolus: Double?, carbs: Double?, basal: Double?, note: String?, timestampMillis: Long, carbSpeed: CarbSpeed?) -> Unit,
     onSaveManualGlucose: (mgDl: Int, timestampMillis: Long) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -122,12 +130,12 @@ fun BolusAndEntrySheet(
                     currentIob = currentIob,
                     currentCob = currentCob,
                     settings = settings,
-                    onSave = { bolus, carbs, note, bg ->
-                        onSaveBolusAndCarbs(bolus, carbs, note, bg, System.currentTimeMillis())
+                    onSave = { bolus, carbs, note, bg, carbSpeed ->
+                        onSaveBolusAndCarbs(bolus, carbs, note, bg, System.currentTimeMillis(), carbSpeed)
                         onDismiss()
                     },
-                    onSaveSplit = { part1, part2, delayMinutes, carbs, note, bg ->
-                        onSaveSplitBolus(part1, part2, delayMinutes, carbs, note, bg, System.currentTimeMillis())
+                    onSaveSplit = { part1, part2, delayMinutes, carbs, note, bg, carbSpeed ->
+                        onSaveSplitBolus(part1, part2, delayMinutes, carbs, note, bg, System.currentTimeMillis(), carbSpeed)
                         onDismiss()
                     }
                 )
@@ -135,12 +143,12 @@ fun BolusAndEntrySheet(
                 QuickEntryTab(
                     glucoseUnit = settings.glucoseUnit,
                     defaultBasalUnits = settings.defaultBasalUnits,
-                    onSave = { type, bolus, carbs, basal, note, timestampMillis ->
-                        onAddQuickEntry(type, bolus, carbs, basal, note, timestampMillis)
+                    onSave = { type, bolus, carbs, basal, note, timestampMillis, carbSpeed ->
+                        onAddQuickEntry(type, bolus, carbs, basal, note, timestampMillis, carbSpeed)
                         onDismiss()
                     },
-                    onSaveCombo = { bolus, carbs, note, timestampMillis ->
-                        onSaveBolusAndCarbs(bolus, carbs, note, null, timestampMillis)
+                    onSaveCombo = { bolus, carbs, note, timestampMillis, carbSpeed ->
+                        onSaveBolusAndCarbs(bolus, carbs, note, null, timestampMillis, carbSpeed)
                         onDismiss()
                     },
                     onSaveGlucose = { mgDl, timestampMillis ->
@@ -235,13 +243,58 @@ private fun SoftFilledTextField(
 }
 
 @Composable
+private fun CarbSpeedSelector(
+    selected: CarbSpeed,
+    onSelect: (CarbSpeed) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        val options = listOf(
+            Triple(CarbSpeed.FAST, Icons.Default.Icecream, R.string.carb_speed_fast_cd),
+            Triple(CarbSpeed.NORMAL, Icons.Default.Restaurant, R.string.carb_speed_normal_cd),
+            Triple(CarbSpeed.SLOW, Icons.Default.LocalPizza, R.string.carb_speed_slow_cd)
+        )
+        options.forEach { (speed, icon, cdRes) ->
+            val isSelected = selected == speed
+            Surface(
+                onClick = { onSelect(speed) },
+                color = if (isSelected) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f)
+                },
+                contentColor = if (isSelected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.size(38.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = stringResource(cdRes),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun BolusCalculatorTab(
     initialBgMgDl: Int,
     currentIob: Double,
     currentCob: Double,
     settings: UserSettings,
-    onSave: (bolusUnits: Double, carbsGrams: Double, note: String?, bgAtTime: Int?) -> Unit,
-    onSaveSplit: (part1Units: Double, part2Units: Double, delayMinutes: Int, carbsGrams: Double, note: String?, bgAtTime: Int?) -> Unit
+    onSave: (bolusUnits: Double, carbsGrams: Double, note: String?, bgAtTime: Int?, carbSpeed: CarbSpeed) -> Unit,
+    onSaveSplit: (part1Units: Double, part2Units: Double, delayMinutes: Int, carbsGrams: Double, note: String?, bgAtTime: Int?, carbSpeed: CarbSpeed) -> Unit
 ) {
     val locale = Locale.getDefault()
     val unit = settings.glucoseUnit
@@ -250,8 +303,10 @@ private fun BolusCalculatorTab(
 
     var bgInput by remember { mutableStateOf(GlucoseFormatter.formatInputValue(initialBgMgDl, unit)) }
     var carbsInput by remember { mutableStateOf("") }
+    var carbSpeed by remember { mutableStateOf(CarbSpeed.NORMAL) }
     var noteInput by remember { mutableStateOf("") }
     var showNoteField by remember { mutableStateOf(false) }
+    var showCalcDetails by remember { mutableStateOf(false) }
     var isSplitStep by remember { mutableStateOf(false) }
 
     val bgValMgDl = GlucoseFormatter.parseToMgDl(bgInput, unit) ?: initialBgMgDl
@@ -288,13 +343,13 @@ private fun BolusCalculatorTab(
             settings = settings,
             onBack = { isSplitStep = false },
             onConfirm = { part1, part2, delayMinutes ->
-                onSaveSplit(part1, part2, delayMinutes, carbsVal, noteInput, bgValMgDl)
+                onSaveSplit(part1, part2, delayMinutes, carbsVal, noteInput, bgValMgDl, carbSpeed)
             }
         )
         return
     }
 
-    // 1. Berechnungskarte OBEN (bleibt auch bei geöffneter Tastatur immer im Blick!)
+    // 1. Kompakte Berechnungskarte OBEN (Details standardmäßig eingeklappt)
     Card(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
@@ -303,67 +358,97 @@ private fun BolusCalculatorTab(
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            if (settings.useHourlyCarbRatio) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { showCalcDetails = !showCalcDetails }
+                    .padding(vertical = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
-                    text = String.format(locale, "%02d:00 · %s %s", currentHour, factorDisplay, factorUnitSuffix),
+                    text = if (settings.useHourlyCarbRatio) {
+                        String.format(locale, "%02d:00 · %s %s", currentHour, factorDisplay, factorUnitSuffix)
+                    } else {
+                        "$factorDisplay $factorUnitSuffix"
+                    },
                     color = MaterialTheme.colorScheme.primary,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(bottom = 6.dp)
+                    fontWeight = FontWeight.Medium
                 )
-            }
-            BreakdownRow(
-                label = stringResource(
-                    R.string.label_meal_bolus,
-                    carbsVal.toInt(),
-                    "$factorDisplay $factorUnitSuffix"
-                ),
-                value = result.mealBolus,
-                ieUnit = ieUnit
-            )
-            BreakdownRow(
-                label = stringResource(
-                    R.string.label_correction,
-                    GlucoseFormatter.formatValue(bgValMgDl, unit, locale),
-                    GlucoseFormatter.formatValue(settings.targetBg, unit, locale),
-                    unitLabel
-                ),
-                value = result.correctionBolus,
-                ieUnit = ieUnit
-            )
-            BreakdownRow(
-                label = stringResource(R.string.label_active_iob),
-                value = -result.activeIob,
-                ieUnit = ieUnit
-            )
-            if (currentCob > 0.0) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 2.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = stringResource(R.string.label_active_cob),
+                        text = stringResource(R.string.calc_details_toggle),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 13.sp
+                        fontSize = 12.sp
                     )
-                    Text(
-                        text = String.format(locale, "%.1f g", currentCob),
-                        color = cobTextColor,
-                        style = TextStyle(
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            fontFeatureSettings = "tnum"
-                        )
+                    Icon(
+                        imageVector = if (showCalcDetails) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
 
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                modifier = Modifier.padding(vertical = 12.dp)
-            )
+            AnimatedVisibility(visible = showCalcDetails) {
+                Column(modifier = Modifier.padding(top = 8.dp)) {
+                    BreakdownRow(
+                        label = stringResource(
+                            R.string.label_meal_bolus,
+                            carbsVal.toInt(),
+                            "$factorDisplay $factorUnitSuffix"
+                        ),
+                        value = result.mealBolus,
+                        ieUnit = ieUnit
+                    )
+                    BreakdownRow(
+                        label = stringResource(
+                            R.string.label_correction,
+                            GlucoseFormatter.formatValue(bgValMgDl, unit, locale),
+                            GlucoseFormatter.formatValue(settings.targetBg, unit, locale),
+                            unitLabel
+                        ),
+                        value = result.correctionBolus,
+                        ieUnit = ieUnit
+                    )
+                    BreakdownRow(
+                        label = stringResource(R.string.label_active_iob),
+                        value = -result.activeIob,
+                        ieUnit = ieUnit
+                    )
+                    if (currentCob > 0.0) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = stringResource(R.string.label_active_cob),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 13.sp
+                            )
+                            Text(
+                                text = String.format(locale, "%.1f g", currentCob),
+                                color = cobTextColor,
+                                style = TextStyle(
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFeatureSettings = "tnum"
+                                )
+                            )
+                        }
+                    }
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.padding(top = 10.dp, bottom = 4.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
 
             // Integrierter runder − / [Dosis] / + Bereich
             Row(
@@ -503,29 +588,34 @@ private fun BolusCalculatorTab(
 
     Spacer(modifier = Modifier.height(14.dp))
 
-    // 2. Eingabefelder UNTER dem Berechnungsteil (bei aktiver Sensor-Anbindung BZ kompakter, KH größer)
-    val bgWeight = if (settings.jugglucoEnabled) 0.36f else 0.5f
-    val carbsWeight = if (settings.jugglucoEnabled) 0.64f else 0.5f
+    // 2. Eingabefelder UNTER dem Berechnungsteil (BZ + KH + 3 KH-Geschwindigkeits-Icons)
     val bgLabel = if (settings.jugglucoEnabled) {
         "${stringResource(R.string.mode_bg)} ($unitLabel)"
     } else {
         stringResource(R.string.label_bg_unit, unitLabel)
     }
 
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         SoftFilledTextField(
             value = bgInput,
             onValueChange = { bgInput = it },
             label = bgLabel,
             keyboardType = if (unit == GlucoseUnit.MG_DL) KeyboardType.Number else KeyboardType.Decimal,
-            modifier = Modifier.weight(bgWeight)
+            modifier = Modifier.width(if (settings.jugglucoEnabled) 88.dp else 104.dp)
         )
         SoftFilledTextField(
             value = carbsInput,
             onValueChange = { carbsInput = it },
             label = stringResource(R.string.label_carbs_g),
             keyboardType = KeyboardType.Decimal,
-            modifier = Modifier.weight(carbsWeight)
+            modifier = Modifier.weight(1f)
+        )
+        CarbSpeedSelector(
+            selected = carbSpeed,
+            onSelect = { carbSpeed = it }
         )
     }
 
@@ -559,14 +649,31 @@ private fun BolusCalculatorTab(
     Spacer(modifier = Modifier.height(16.dp))
 
     val canSplit = activeBolus >= settings.penStepSize * 2.0
+    val highlightSplit = canSplit && carbSpeed == CarbSpeed.SLOW
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        FilledTonalButton(
+            onClick = { isSplitStep = true },
+            enabled = canSplit,
+            colors = if (highlightSplit) {
+                ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                )
+            } else {
+                ButtonDefaults.filledTonalButtonColors()
+            },
+            shape = RoundedCornerShape(28.dp),
+            modifier = Modifier.height(52.dp)
+        ) {
+            Text(stringResource(R.string.btn_split_bolus), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        }
         Button(
             onClick = {
                 val finalBolus = manualOverride.replace(',', '.').toDoubleOrNull() ?: result.recommendedUnits
-                onSave(finalBolus, carbsVal, noteInput, bgValMgDl)
+                onSave(finalBolus, carbsVal, noteInput, bgValMgDl, carbSpeed)
             },
             shape = RoundedCornerShape(28.dp),
             modifier = Modifier
@@ -574,14 +681,6 @@ private fun BolusCalculatorTab(
                 .height(52.dp)
         ) {
             Text(stringResource(R.string.btn_save_and_log), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        }
-        FilledTonalButton(
-            onClick = { isSplitStep = true },
-            enabled = canSplit,
-            shape = RoundedCornerShape(28.dp),
-            modifier = Modifier.height(52.dp)
-        ) {
-            Text(stringResource(R.string.btn_split_bolus), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -862,8 +961,8 @@ private enum class QuickEntryMode {
 private fun QuickEntryTab(
     glucoseUnit: GlucoseUnit,
     defaultBasalUnits: Double,
-    onSave: (type: DiaryEntryType, bolus: Double?, carbs: Double?, basal: Double?, note: String?, timestampMillis: Long) -> Unit,
-    onSaveCombo: (bolus: Double, carbs: Double, note: String?, timestampMillis: Long) -> Unit,
+    onSave: (type: DiaryEntryType, bolus: Double?, carbs: Double?, basal: Double?, note: String?, timestampMillis: Long, carbSpeed: CarbSpeed?) -> Unit,
+    onSaveCombo: (bolus: Double, carbs: Double, note: String?, timestampMillis: Long, carbSpeed: CarbSpeed) -> Unit,
     onSaveGlucose: (mgDl: Int, timestampMillis: Long) -> Unit
 ) {
     val context = LocalContext.current
@@ -880,6 +979,7 @@ private fun QuickEntryTab(
     var valueInput by remember { mutableStateOf("") }
     var carbsInput by remember { mutableStateOf("") }
     var bolusInput by remember { mutableStateOf("") }
+    var carbSpeed by remember { mutableStateOf(CarbSpeed.NORMAL) }
     var noteInput by remember { mutableStateOf("") }
     var showNoteField by remember { mutableStateOf(false) }
 
@@ -1023,7 +1123,10 @@ private fun QuickEntryTab(
 
     when (selectedMode) {
         QuickEntryMode.CARBS_AND_BOLUS -> {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 SoftFilledTextField(
                     value = carbsInput,
                     onValueChange = { carbsInput = it },
@@ -1031,14 +1134,19 @@ private fun QuickEntryTab(
                     keyboardType = KeyboardType.Decimal,
                     modifier = Modifier.weight(1f)
                 )
-                SoftFilledTextField(
-                    value = bolusInput,
-                    onValueChange = { bolusInput = it },
-                    label = stringResource(R.string.label_bolus_unit, ieUnit),
-                    keyboardType = KeyboardType.Decimal,
-                    modifier = Modifier.weight(1f)
+                CarbSpeedSelector(
+                    selected = carbSpeed,
+                    onSelect = { carbSpeed = it }
                 )
             }
+            Spacer(modifier = Modifier.height(10.dp))
+            SoftFilledTextField(
+                value = bolusInput,
+                onValueChange = { bolusInput = it },
+                label = stringResource(R.string.label_bolus_unit, ieUnit),
+                keyboardType = KeyboardType.Decimal,
+                modifier = Modifier.fillMaxWidth()
+            )
             Spacer(modifier = Modifier.height(12.dp))
         }
         QuickEntryMode.GLUCOSE -> {
@@ -1052,13 +1160,22 @@ private fun QuickEntryTab(
             Spacer(modifier = Modifier.height(12.dp))
         }
         QuickEntryMode.CARBS -> {
-            SoftFilledTextField(
-                value = valueInput,
-                onValueChange = { valueInput = it },
-                label = stringResource(R.string.label_carbs_g),
-                keyboardType = KeyboardType.Decimal,
-                modifier = Modifier.fillMaxWidth()
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SoftFilledTextField(
+                    value = valueInput,
+                    onValueChange = { valueInput = it },
+                    label = stringResource(R.string.label_carbs_g),
+                    keyboardType = KeyboardType.Decimal,
+                    modifier = Modifier.weight(1f)
+                )
+                CarbSpeedSelector(
+                    selected = carbSpeed,
+                    onSelect = { carbSpeed = it }
+                )
+            }
             Spacer(modifier = Modifier.height(12.dp))
         }
         QuickEntryMode.NOTE -> Unit
@@ -1118,7 +1235,7 @@ private fun QuickEntryTab(
                     val carbs = carbsInput.replace(',', '.').toDoubleOrNull() ?: 0.0
                     val bolus = bolusInput.replace(',', '.').toDoubleOrNull() ?: 0.0
                     if (carbs > 0.0 || bolus > 0.0) {
-                        onSaveCombo(bolus, carbs, noteInput, ts)
+                        onSaveCombo(bolus, carbs, noteInput, ts, carbSpeed)
                     }
                 }
                 QuickEntryMode.GLUCOSE -> {
@@ -1129,18 +1246,18 @@ private fun QuickEntryTab(
                 }
                 QuickEntryMode.BOLUS -> {
                     val num = valueInput.replace(',', '.').toDoubleOrNull()
-                    if ((num ?: 0.0) > 0.0) onSave(DiaryEntryType.BOLUS, num, null, null, noteInput, ts)
+                    if ((num ?: 0.0) > 0.0) onSave(DiaryEntryType.BOLUS, num, null, null, noteInput, ts, null)
                 }
                 QuickEntryMode.CARBS -> {
                     val num = valueInput.replace(',', '.').toDoubleOrNull()
-                    if ((num ?: 0.0) > 0.0) onSave(DiaryEntryType.CARBS, null, num, null, noteInput, ts)
+                    if ((num ?: 0.0) > 0.0) onSave(DiaryEntryType.CARBS, null, num, null, noteInput, ts, carbSpeed)
                 }
                 QuickEntryMode.BASAL -> {
                     val num = valueInput.replace(',', '.').toDoubleOrNull()
-                    if ((num ?: 0.0) > 0.0) onSave(DiaryEntryType.BASAL, null, null, num, noteInput, ts)
+                    if ((num ?: 0.0) > 0.0) onSave(DiaryEntryType.BASAL, null, null, num, noteInput, ts, null)
                 }
                 QuickEntryMode.NOTE -> {
-                    if (noteInput.isNotBlank()) onSave(DiaryEntryType.NOTE, null, null, null, noteInput, ts)
+                    if (noteInput.isNotBlank()) onSave(DiaryEntryType.NOTE, null, null, null, noteInput, ts, null)
                 }
             }
         },

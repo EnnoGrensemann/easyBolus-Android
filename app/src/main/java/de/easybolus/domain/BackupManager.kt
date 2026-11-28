@@ -70,6 +70,7 @@ object BackupManager {
                     if (e.note != null) put("note", e.note)
                     if (e.bgAtTimeMgDl != null) put("bgAtTimeMgDl", e.bgAtTimeMgDl)
                     if (e.trendAtTime != null) put("trendAtTime", e.trendAtTime.name)
+                    if (e.carbSpeed != null) put("carbSpeed", e.carbSpeed.name)
                 }
             )
         }
@@ -119,6 +120,9 @@ object BackupManager {
                     val trend = if (obj.has("trendAtTime")) {
                         TrendArrow.entries.firstOrNull { it.name == obj.optString("trendAtTime") }
                     } else null
+                    val carbSpeed = if (obj.has("carbSpeed")) {
+                        de.easybolus.data.local.CarbSpeed.entries.firstOrNull { it.name == obj.optString("carbSpeed") }
+                    } else null
                     entries.add(
                         DiaryEntryEntity(
                             timestampMillis = obj.getLong("timestampMillis"),
@@ -128,7 +132,8 @@ object BackupManager {
                             basalUnits = if (obj.has("basalUnits")) obj.getDouble("basalUnits") else null,
                             note = if (obj.has("note")) obj.optString("note").takeIf { it.isNotBlank() } else null,
                             bgAtTimeMgDl = if (obj.has("bgAtTimeMgDl")) obj.getInt("bgAtTimeMgDl") else null,
-                            trendAtTime = trend
+                            trendAtTime = trend,
+                            carbSpeed = carbSpeed
                         )
                     )
                 }
