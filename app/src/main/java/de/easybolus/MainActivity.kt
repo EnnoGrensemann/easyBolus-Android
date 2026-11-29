@@ -39,9 +39,11 @@ import de.easybolus.ui.MainViewModel
 import de.easybolus.ui.bolus.BolusAndEntrySheet
 import android.content.Intent
 import androidx.core.util.Consumer
+import de.easybolus.notification.BasalReminderScheduler
 import de.easybolus.notification.PendingSplitBolus
 import de.easybolus.notification.PendingSplitStore
 import de.easybolus.notification.SplitBolusScheduler
+import de.easybolus.ui.bolus.BasalReminderConfirmDialog
 import de.easybolus.ui.bolus.BolusReminderData
 import de.easybolus.ui.bolus.BolusReminderDialog
 import de.easybolus.ui.bolus.PendingSplitConfirmDialog
@@ -89,12 +91,20 @@ private fun EasyBolusRoot(
         val initialId = activity.intent?.getIntExtra(SplitBolusScheduler.EXTRA_OPEN_SPLIT_ID, -1) ?: -1
         mutableStateOf(if (initialId > 0) PendingSplitStore.getById(context, initialId) else null)
     }
+    var showBasalReminderDialog by remember {
+        mutableStateOf(
+            activity.intent?.getBooleanExtra(BasalReminderScheduler.EXTRA_OPEN_BASAL_REMINDER, false) == true
+        )
+    }
 
     DisposableEffect(activity) {
         val listener = Consumer<Intent> { newIntent ->
             val id = newIntent.getIntExtra(SplitBolusScheduler.EXTRA_OPEN_SPLIT_ID, -1)
             if (id > 0) {
                 activePendingSplit = PendingSplitStore.getById(context, id)
+            }
+            if (newIntent.getBooleanExtra(BasalReminderScheduler.EXTRA_OPEN_BASAL_REMINDER, false)) {
+                showBasalReminderDialog = true
             }
         }
         activity.addOnNewIntentListener(listener)
@@ -287,6 +297,26 @@ private fun EasyBolusRoot(
                     activePendingSplit = null
                 },
                 onCloseDialog = { activePendingSplit = null }
+            )
+        }
+
+        if (showBasalReminderDialog) {
+            BasalReminderConfirmDialog(
+                defaultBasalUnits = settings.defaultBasalUnits,
+                penStepSize = settings.penStepSize,
+                onConfirm = { adjusted ->
+                    viewModel.confirmBasalReminder(adjusted)
+                    showBasalReminderDialog = false
+                },
+                onSnooze30Min = {
+                    viewModel.snoozeBasalReminder()
+                    showBasalReminderDialog = false
+                },
+                onDismissToday = {
+                    viewModel.dismissBasalReminder()
+                    showBasalReminderDialog = false
+                },
+                onCloseDialog = { showBasalReminderDialog = false }
             )
         }
 

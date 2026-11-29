@@ -37,6 +37,22 @@ enum class InsulinType(val label: String, val shortLabel: String, val peakMinute
     ULTRA_RAPID("Ultra-Schnell (Fiasp / Lyumjev)", "Ultra-Schnell (55 min)", 55.0)
 }
 
+/**
+ * Tageszeitplan für die Basal-Erinnerung.
+ * @param enabled Ob an diesem Wochentag erinnert wird.
+ * @param hour Stunde (0–23).
+ * @param minute Minute (0–59).
+ */
+data class BasalDaySchedule(
+    val enabled: Boolean = true,
+    val hour: Int = 7,
+    val minute: Int = 0
+)
+
+/** Standard-Wochenplan: Mo (1) bis So (7) jeweils um 07:00 Uhr aktiviert. */
+fun defaultBasalReminderSchedule(): Map<Int, BasalDaySchedule> =
+    (1..7).associateWith { BasalDaySchedule(enabled = true, hour = 7, minute = 0) }
+
 data class UserSettings(
     val carbRatio: Double = 10.0,           // intern immer g Kohlenhydrate pro 1 IE
     val carbFactorMode: CarbFactorMode = CarbFactorMode.GRAMS_PER_IE,
@@ -50,6 +66,8 @@ data class UserSettings(
     val insulinType: InsulinType = InsulinType.RAPID,
     val penStepSize: Double = 0.5,          // 0.5 IE oder 1.0 IE
     val defaultBasalUnits: Double = 0.0,    // Standard-Basal-Dosis für Schnell-Eintrag
+    val basalReminderEnabled: Boolean = false,
+    val basalReminderSchedule: Map<Int, BasalDaySchedule> = defaultBasalReminderSchedule(),
     val carbAbsorptionHours: Double = 3.0,  // Dauer für lineare COB-Anzeige (h)
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val glucoseUnit: GlucoseUnit = GlucoseUnit.MG_DL,
@@ -82,6 +100,8 @@ class SettingsRepository(private val context: Context) {
         val INSULIN_TYPE = stringPreferencesKey("insulin_type")
         val PEN_STEP_SIZE = doublePreferencesKey("pen_step_size")
         val DEFAULT_BASAL_UNITS = doublePreferencesKey("default_basal_units")
+        val BASAL_REMINDER_ENABLED = booleanPreferencesKey("basal_reminder_enabled")
+        val BASAL_REMINDER_SCHEDULE = stringPreferencesKey("basal_reminder_schedule")
         val CARB_ABSORPTION_HOURS = doublePreferencesKey("carb_absorption_hours")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val GLUCOSE_UNIT = stringPreferencesKey("glucose_unit")
@@ -93,6 +113,31 @@ class SettingsRepository(private val context: Context) {
         val WIDGET_TRANSPARENCY_PERCENT = intPreferencesKey("widget_transparency_percent")
         val DEFAULT_SPLIT_PART1_PERCENT = intPreferencesKey("default_split_part1_percent")
     }
+
+    private fun parseBasalSchedule(raw: String?): Map<Int, BasalDaySchedule> {
+        val defaults = defaultBasalReminderSchedule().toMutableMap()
+        if (raw.isNullOrBlank()) return defaults
+        raw.split(";").forEach { entry ->
+            val parts = entry.split(":")
+            if (parts.size == 4) {
+                val day = parts[0].toIntOrNull()
+                val enabled = parts[1] == "1" || parts[1].equals("true", ignoreCase = true)
+                val hour = parts[2].toIntOrNull()?.coerceIn(0, 23)
+                val minute = parts[3].toIntOrNull()?.coerceIn(0, 59)
+                if (day != null && day in 1..7 && hour != null && minute != null) {
+                    defaults[day] = BasalDaySchedule(enabled = enabled, hour = hour, minute = minute)
+                }
+            }
+        }
+        return defaults
+    }
+
+    private fun serializeBasalSchedule(schedule: Map<Int, BasalDaySchedule>): String =
+        (1..7).joinToString(";") { day ->
+            val item = schedule[day] ?: BasalDaySchedule()
+            val enabledFlag = if (item.enabled) "1" else "0"
+            "$day:$enabledFlag:${item.hour.coerceIn(0, 23)}:${item.minute.coerceIn(0, 59)}"
+        }
 
     val settingsFlow: Flow<UserSettings> = context.dataStore.data.map { prefs ->
         val baseCarbRatio = prefs[Keys.CARB_RATIO] ?: 10.0
@@ -127,6 +172,8 @@ class SettingsRepository(private val context: Context) {
             insulinType = parsedInsulinType,
             penStepSize = prefs[Keys.PEN_STEP_SIZE] ?: 0.5,
             defaultBasalUnits = prefs[Keys.DEFAULT_BASAL_UNITS] ?: 0.0,
+            basalReminderEnabled = prefs[Keys.BASAL_REMINDER_ENABLED] ?: false,
+            basalReminderSchedule = parseBasalSchedule(prefs[Keys.BASAL_REMINDER_SCHEDULE]),
             carbAbsorptionHours = prefs[Keys.CARB_ABSORPTION_HOURS] ?: 3.0,
             themeMode = parsedThemeMode,
             glucoseUnit = parsedUnit,
@@ -162,6 +209,8 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.INSULIN_TYPE] = settings.insulinType.name
             prefs[Keys.PEN_STEP_SIZE] = if (settings.penStepSize >= 1.0) 1.0 else 0.5
             prefs[Keys.DEFAULT_BASAL_UNITS] = settings.defaultBasalUnits.coerceIn(0.0, 200.0)
+            prefs[Keys.BASAL_REMINDER_ENABLED] = settings.basalReminderEnabled
+            prefs[Keys.BASAL_REMINDER_SCHEDULE] = serializeBasalSchedule(settings.basalReminderSchedule)
             prefs[Keys.CARB_ABSORPTION_HOURS] = settings.carbAbsorptionHours.coerceIn(1.0, 6.0)
             prefs[Keys.THEME_MODE] = settings.themeMode.name
             prefs[Keys.GLUCOSE_UNIT] = settings.glucoseUnit.name

@@ -1,6 +1,6 @@
 # easyBOLUS
 
-**Version 1.2.0** · Entwickelt vollständig mit **Antigravity**
+**Version 1.5.1** · Entwickelt vollständig mit **Antigravity**
 
 Eine moderne, schlanke Android-App (Jetpack Compose / Material 3) zur schnellen Bolus-Berechnung, Dokumentation von Kohlenhydraten, Bolus- & Basal-Insulin, detaillierten Berichten (TIR & AGP) sowie zur Live-Anzeige von CGM-Glukosewerten aus **Juggluco / xDrip** – oder komplett manuell ohne Sensor.
 
@@ -42,12 +42,14 @@ Eine moderne, schlanke Android-App (Jetpack Compose / Material 3) zur schnellen 
   - **Kompakte Statistik-Leiste** für **Heute**, **24h**, **7 Tage** und **90 Tage** (Low / TIR / High, Ø BZ, GMI / eHbA1c, Bolus & KH).
   - **Interaktiver Dual-Axis-Chart** über die letzten **7 Tage** mit automatischer Y-Achsen-Skalierung, Zwei-Finger-Zoom (bis 24 h), freiem Verschieben (Pan), Crosshair-Inspektion und dezenten IOB-/COB-Kurven.
   - Kontrastreiches **Warnrot** für Unterzuckerungen – optimiert für gute Unterscheidbarkeit bei Rot-Grün-Sehschwäche.
-- **Bolus-Rechner & Schnell-Eintrag**
+- **Bolus-Rechner, Split-Bolus & Schnell-Eintrag**
   - Berechnet Mahlzeiten- und Korrekturbolus anhand von Zielwert, ISF, aktivem **IOB** (exponentielle Wirkungskurve für Schnell / Ultra-Schnell) und **Tages- oder stündlichen Faktoren (00–23 Uhr)**.
   - Wahlweise Eingabe als **`KH/IE`**, **`IE/10KH`** oder **`IE/BE` (1 BE = 12 g KH)** inkl. automatischer Umrechnung für Tages- und 24-Stunden-Faktoren.
+  - **KH-Geschwindigkeit (Schnell / Normal / Langsam):** Direkt neben der KH-Eingabe per Icon wählbar (1,5 h / 3,0 h / 5,0 h COB-Resorption); bei langsamen Mahlzeiten wird die Split-Funktion hervorgehoben.
+  - **Split-Bolus:** Aufteilung der Dosis (Standard-Verhältnis in den Einstellungen festlegbar) mit zeitlich geplanter Erinnerung für Teil 2 (inkl. *Jetzt gespritzt*, *+30 Min*, *Verwerfen* sowie In-App-Anpassung).
   - **KH-Empfehlung unter Berücksichtigung von COB:** Wenn BZ oder überschüssiges IOB unter den Zielwert führen, zeigt der Rechner die benötigten Gramm KH an (abzüglich bereits aktiver COB) – per Tipp direkt übernehmbar.
-  - Rundung auf die eingestellte **Pen-Schrittweite** (`0,5 IE` oder `1,0 IE`) inkl. `− / +`-Stepper und kurzer Spritzerinnerung nach dem Speichern.
-  - **Basal-Standardwert** in den Einstellungen festlegbar und im Schnell-Eintrag direkt vorausgefüllt.
+  - Rundung auf die eingestellte **Pen-Schrittweite** (`0,5 IE` oder `1,0 IE`) inkl. `− / +`-Stepper, ausklappbaren Berechnungsdetails und kurzer Spritzerinnerung nach dem Speichern.
+  - **Basal-Standardwert & Erinnerung:** Basal-Menge in den Einstellungen festlegbar und im Schnell-Eintrag vorausgefüllt; optionale **Basal-Erinnerung** mit individueller Uhrzeit je Wochentag (Mo–So), 15-Minuten-Wiederholung, *+30 Min*-Snooze und direkter Dokumentation.
 - **Berichte (Libre-3-Stil)**
   - Direkt über den **Berichte**-Tab in der unteren Navigationsleiste erreichbar (**7 / 14 / 30 / 90 Tage**, Standard 90 Tage).
   - **5-stufige Zeit im Zielbereich (TIR)**, **24-Stunden-Tagesmuster (AGP)** mit Median sowie `25–75 %`- und `5–95 %`-Perzentilen und Übersichtskennzahlen (`Ø BZ`, `GMI`, `CV %`, `Ø Bolus/Tag`, `Ø KH/Tag`, Messwerte).
@@ -77,16 +79,6 @@ easyBOLUS empfängt Glukosewerte lokal auf dem Gerät über Android-Broadcasts. 
 5. Nach dem nächsten Sensor-Wert (in der Regel innerhalb von 1–5 Minuten) erscheint der aktuelle Glukosewert automatisch auf dem Dashboard, im Widget und in der Statusleiste.
 
 > **Kein Sensor vorhanden?** Unter **Einstellungen → Sensor-Anbindung & Testdaten** lässt sich der Broadcast einfach deaktivieren – dann stehen direkte Eingabefelder für manuelle Blutzuckerwerte bereit. Zum Ausprobieren lassen sich dort außerdem **Demo-Daten** laden und wieder löschen.
-
----
-
-## Smartwatch (Wear OS / Samsung Galaxy Watch)
-
-Ab **Version 1.2.0** enthält jedes GitHub Release zusätzlich die Companion-App **`easyBOLUS-wear.apk`** für Wear-OS-Uhren (z. B. Samsung Galaxy Watch 4/5/6/7, Pixel Watch):
-
-- **Complication „Blutzucker & Trend“**: Unterstützt Kurztext (`114 →` + `Δ +2`), farbiges Icon (`SMALL_IMAGE` im Stil von GlucoDataHandler inkl. Always-On-Modus), Bogenanzeige (`RANGED_VALUE`) und Langtext (`114 → Δ +2` + `IOB · COB`).
-- **Complication „IOB & COB“**: Optionales zweites Feld für aktives Insulin & aktive Kohlenhydrate.
-- **Installation auf der Uhr:** Lade `easyBOLUS-wear.apk` aus dem aktuellen GitHub Release herunter und installiere sie über WLAN-Debugging auf der Uhr (z. B. mit **Wear Installer 2**, **GeminiMan WearOS Manager** oder `adb install`). Anschließend stehen die Complications direkt im Zifferblatt-Editor zur Auswahl.
 
 ---
 

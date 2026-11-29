@@ -288,4 +288,18 @@
     <string name="carb_speed_fast_cd">Fast carbs (1.5 h)</string>
     <string name="carb_speed_normal_cd">Normal carbs (3.0 h)</string>
     <string name="carb_speed_slow_cd">Slow carbs (5.0 h)</string>
+
+    <!-- Basal Reminder -->
+    <string name="settings_card_basal_reminder">Basal insulin &amp; reminder</string>
+    <string name="settings_basal_reminder_toggle">Daily basal reminder</string>
+    <string name="settings_basal_reminder_desc">Repeats every 15 min until confirmed, snoozed by 30 min, or basal is logged.</string>
+    <string name="settings_basal_apply_all">Apply time to all days</string>
+    <string name="settings_basal_zero_hint">Tip: Set your default basal dose above so it can be logged directly.</string>
+    <string name="notif_channel_basal">Basal Insulin Reminder</string>
+    <string name="notif_basal_title">Basal insulin due</string>
+    <string name="notif_basal_title_fmt">Basal insulin due: %1$s</string>
+    <string name="notif_basal_body">Please inject your basal insulin or snooze for 30 min.</string>
+    <string name="notif_basal_dose_unset">Adjust dose</string>
+    <string name="basal_dialog_title">Confirm basal insulin</string>
+    <string name="basal_dialog_subtitle">Adjust dose if needed and log to diary</string>
 </resources>

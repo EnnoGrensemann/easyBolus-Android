@@ -403,6 +403,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         de.easybolus.notification.SplitBolusScheduler.cancel(getApplication(), splitId)
     }
 
+    fun confirmBasalReminder(adjustedUnits: Double) {
+        viewModelScope.launch {
+            de.easybolus.notification.BasalReminderScheduler.confirmBasalNow(
+                context = getApplication(),
+                customUnits = adjustedUnits
+            )
+        }
+    }
+
+    fun snoozeBasalReminder() {
+        de.easybolus.notification.BasalReminderScheduler.snooze30Min(getApplication())
+    }
+
+    fun dismissBasalReminder() {
+        viewModelScope.launch {
+            de.easybolus.notification.BasalReminderScheduler.dismissToday(getApplication())
+        }
+    }
+
     fun addQuickEntry(
         type: DiaryEntryType,
         bolusUnits: Double? = null,
@@ -434,6 +453,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if ((bolusUnits ?: 0.0) > 0.0) {
                 de.easybolus.notification.EasyBolusNotifier.resetCorrectionTimerOnBolus(getApplication())
             }
+            if (type == DiaryEntryType.BASAL || (basalUnits ?: 0.0) > 0.0) {
+                de.easybolus.notification.BasalReminderScheduler.cancelTodayIfManualBasalLogged(getApplication())
+            }
             de.easybolus.notification.EasyBolusNotifier.refreshAll(getApplication(), evaluateCorrection = false)
         }
     }
@@ -455,6 +477,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun updateSettings(newSettings: UserSettings) {
         viewModelScope.launch {
             settingsRepo.updateSettings(newSettings)
+            de.easybolus.notification.BasalReminderScheduler.scheduleNext(
+                context = getApplication(),
+                settings = newSettings,
+                skipToday = false
+            )
             de.easybolus.notification.EasyBolusNotifier.refreshAll(getApplication(), evaluateCorrection = false)
         }
     }

@@ -288,4 +288,18 @@
     <string name="carb_speed_fast_cd">Schnelle KH (1,5 h)</string>
     <string name="carb_speed_normal_cd">Normale KH (3,0 h)</string>
     <string name="carb_speed_slow_cd">Langsame KH (5,0 h)</string>
+
+    <!-- Basal-Erinnerung -->
+    <string name="settings_card_basal_reminder">Basalinsulin &amp; Erinnerung</string>
+    <string name="settings_basal_reminder_toggle">Tägliche Basal-Erinnerung</string>
+    <string name="settings_basal_reminder_desc">Erinnert alle 15 Min., bis bestätigt, um 30 Min. verschoben oder Basal eingetragen wird.</string>
+    <string name="settings_basal_apply_all">Zeit für alle Tage übernehmen</string>
+    <string name="settings_basal_zero_hint">Tipp: Trage oben deine Basal-Menge ein, damit sie direkt übernommen werden kann.</string>
+    <string name="notif_channel_basal">Basalinsulin-Erinnerung</string>
+    <string name="notif_basal_title">Basalinsulin fällig</string>
+    <string name="notif_basal_title_fmt">Basalinsulin fällig: %1$s</string>
+    <string name="notif_basal_body">Bitte Basalinsulin spritzen oder um 30 Min. verschieben.</string>
+    <string name="notif_basal_dose_unset">Menge anpassen</string>
+    <string name="basal_dialog_title">Basalinsulin bestätigen</string>
+    <string name="basal_dialog_subtitle">Menge bei Bedarf anpassen und dokumentieren</string>
 </resources>

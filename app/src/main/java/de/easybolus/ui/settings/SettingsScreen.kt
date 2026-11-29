@@ -69,6 +69,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import android.app.TimePickerDialog
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -77,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import de.easybolus.R
+import de.easybolus.data.settings.BasalDaySchedule
 import de.easybolus.data.settings.CarbFactorMode
 import de.easybolus.data.settings.GlucoseUnit
 import de.easybolus.data.settings.InsulinType
@@ -87,6 +89,8 @@ import de.easybolus.domain.CarbFactorFormatter
 import de.easybolus.domain.GlucoseFormatter
 import de.easybolus.ui.theme.BgInRangeGreen
 import java.text.SimpleDateFormat
+import java.time.DayOfWeek
+import java.time.format.TextStyle
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -173,6 +177,12 @@ fun SettingsScreen(
     var defaultBasal by remember(settings) {
         mutableStateOf(if (settings.defaultBasalUnits > 0.0) formatCleanDecimal(settings.defaultBasalUnits) else "")
     }
+    var basalReminderEnabled by remember(settings) {
+        mutableStateOf(settings.basalReminderEnabled)
+    }
+    var basalReminderSchedule by remember(settings) {
+        mutableStateOf(settings.basalReminderSchedule)
+    }
 
     var persistentNotificationEnabled by remember(settings) {
         mutableStateOf(settings.persistentNotificationEnabled)
@@ -244,6 +254,8 @@ fun SettingsScreen(
             insulinType = insulinType,
             penStepSize = penStep,
             defaultBasalUnits = parsedBasal,
+            basalReminderEnabled = basalReminderEnabled,
+            basalReminderSchedule = basalReminderSchedule,
             themeMode = themeMode,
             glucoseUnit = glucoseUnit,
             jugglucoEnabled = jugglucoEnabled,
@@ -789,21 +801,6 @@ fun SettingsScreen(
                                 )
                             }
 
-                            OutlinedTextField(
-                                value = defaultBasal,
-                                onValueChange = { defaultBasal = it },
-                                label = {
-                                    Text(
-                                        stringResource(R.string.settings_default_basal, ieUnit),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-
                             Text(
                                 text = stringResource(R.string.settings_insulin_profile),
                                 fontWeight = FontWeight.Medium,
@@ -858,6 +855,145 @@ fun SettingsScreen(
                                 valueRange = 20f..80f,
                                 steps = 11
                             )
+                        }
+
+                        // Karte 3: Basalinsulin & Erinnerung
+                        SettingsDetailCard {
+                            Text(
+                                text = stringResource(R.string.settings_card_basal_reminder),
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 16.sp
+                            )
+
+                            OutlinedTextField(
+                                value = defaultBasal,
+                                onValueChange = { defaultBasal = it },
+                                label = {
+                                    Text(
+                                        stringResource(R.string.settings_default_basal, ieUnit),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text(
+                                        text = stringResource(R.string.settings_basal_reminder_toggle),
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 15.sp
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.settings_basal_reminder_desc),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontSize = 12.sp
+                                    )
+                                }
+                                Switch(
+                                    checked = basalReminderEnabled,
+                                    onCheckedChange = { enabled ->
+                                        if (enabled) ensureNotificationPermission()
+                                        basalReminderEnabled = enabled
+                                    }
+                                )
+                            }
+
+                            if (basalReminderEnabled) {
+                                val parsedBasalVal = defaultBasal.trim().replace(',', '.').toDoubleOrNull() ?: 0.0
+                                if (parsedBasalVal <= 0.0) {
+                                    Text(
+                                        text = stringResource(R.string.settings_basal_zero_hint),
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontSize = 12.sp
+                                    )
+                                }
+
+                                val mondaySchedule = basalReminderSchedule[1] ?: BasalDaySchedule()
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End
+                                ) {
+                                    TextButton(
+                                        onClick = {
+                                            TimePickerDialog(
+                                                context,
+                                                { _, hour, minute ->
+                                                    basalReminderSchedule = basalReminderSchedule.mapValues { (_, s) ->
+                                                        s.copy(hour = hour, minute = minute)
+                                                    }
+                                                },
+                                                mondaySchedule.hour,
+                                                mondaySchedule.minute,
+                                                true
+                                            ).show()
+                                        }
+                                    ) {
+                                        Text(stringResource(R.string.settings_basal_apply_all), fontSize = 13.sp)
+                                    }
+                                }
+
+                                (1..7).forEach { day ->
+                                    val daySchedule = basalReminderSchedule[day] ?: BasalDaySchedule()
+                                    val dayName = DayOfWeek.of(day).getDisplayName(TextStyle.FULL, locale)
+                                    val timeText = String.format(locale, "%02d:%02d", daySchedule.hour, daySchedule.minute)
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = dayName,
+                                            fontSize = 14.sp,
+                                            fontWeight = if (daySchedule.enabled) FontWeight.Medium else FontWeight.Normal,
+                                            color = if (daySchedule.enabled) {
+                                                MaterialTheme.colorScheme.onSurface
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            FilterChip(
+                                                selected = daySchedule.enabled,
+                                                onClick = {
+                                                    TimePickerDialog(
+                                                        context,
+                                                        { _, hour, minute ->
+                                                            basalReminderSchedule = basalReminderSchedule.toMutableMap().apply {
+                                                                put(day, daySchedule.copy(hour = hour, minute = minute))
+                                                            }
+                                                        },
+                                                        daySchedule.hour,
+                                                        daySchedule.minute,
+                                                        true
+                                                    ).show()
+                                                },
+                                                label = { Text(timeText, fontSize = 13.sp) }
+                                            )
+                                            Switch(
+                                                checked = daySchedule.enabled,
+                                                onCheckedChange = { checked ->
+                                                    basalReminderSchedule = basalReminderSchedule.toMutableMap().apply {
+                                                        put(day, daySchedule.copy(enabled = checked))
+                                                    }
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
 
