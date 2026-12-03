@@ -302,4 +302,29 @@
     <string name="notif_basal_dose_unset">Menge anpassen</string>
     <string name="basal_dialog_title">Basalinsulin bestätigen</string>
     <string name="basal_dialog_subtitle">Menge bei Bedarf anpassen und dokumentieren</string>
+
+    <!-- Health Connect (Google Fit / Samsung Health) -->
+    <string name="settings_card_health_connect">Health Connect (Google Fit / Samsung Health)</string>
+    <string name="settings_health_connect_toggle">Aktivitätsdaten einbeziehen</string>
+    <string name="settings_health_connect_desc">Zeigt Schritte &amp; Workouts im Graphen und schlägt bei Bewegung eine Bolus-Reduktion vor.</string>
+    <string name="settings_health_connect_grant">Berechtigungen erteilen</string>
+    <string name="settings_health_connect_install">Health Connect öffnen / installieren</string>
+    <string name="settings_health_connect_status_granted">Verbunden (Schritte, Kalorien &amp; Trainings)</string>
+    <string name="settings_health_connect_status_missing">Berechtigungen fehlen</string>
+    <string name="settings_health_connect_status_unavailable">Health Connect auf diesem Gerät nicht verfügbar</string>
+    <string name="settings_activity_light_pct">Leichte Aktivität (Reduktion): -%1$d %%</string>
+    <string name="settings_activity_intense_pct">Intensiver Sport (Reduktion): -%1$d %%</string>
+    <string name="bolus_activity_label">Aktivität</string>
+    <string name="bolus_activity_none">Aus</string>
+    <string name="bolus_activity_light">Leicht -%1$d %%</string>
+    <string name="bolus_activity_intense">Intensiv -%1$d %%</string>
+    <string name="bolus_activity_detected_steps">%1$d Schritte (90 Min.)</string>
+    <string name="bolus_activity_calc_line">Aktivitäts-Abzug (-%1$d %%)</string>
+    <string name="workout_running">Laufen</string>
+    <string name="workout_walking">Gehen</string>
+    <string name="workout_cycling">Radfahren</string>
+    <string name="workout_swimming">Schwimmen</string>
+    <string name="workout_strength">Krafttraining</string>
+    <string name="workout_hiking">Wandern</string>
+    <string name="workout_generic">Training</string>
 </resources>

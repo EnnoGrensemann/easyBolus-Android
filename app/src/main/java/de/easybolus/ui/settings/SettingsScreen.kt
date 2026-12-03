@@ -56,11 +56,13 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +72,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import android.app.TimePickerDialog
+import android.content.Intent
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -77,7 +80,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.health.connect.client.PermissionController
 import de.easybolus.R
+import de.easybolus.data.health.HealthConnectManager
+import de.easybolus.data.health.HealthConnectStatus
 import de.easybolus.data.settings.BasalDaySchedule
 import de.easybolus.data.settings.CarbFactorMode
 import de.easybolus.data.settings.GlucoseUnit
@@ -88,6 +94,7 @@ import de.easybolus.domain.BackupManager
 import de.easybolus.domain.CarbFactorFormatter
 import de.easybolus.domain.GlucoseFormatter
 import de.easybolus.ui.theme.BgInRangeGreen
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.time.DayOfWeek
 import java.time.format.TextStyle
@@ -115,9 +122,11 @@ fun SettingsScreen(
     onExportFullCsv: () -> Unit,
     onRequestFullBackupJson: ((String) -> Unit) -> Unit,
     onRestoreFullBackupJson: (String, (Boolean, Int, Int) -> Unit) -> Unit,
+    onHealthConnectChanged: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val locale = Locale.getDefault()
     val ieUnit = stringResource(R.string.unit_ie)
     val isDark = MaterialTheme.colorScheme.background.red < 0.2f
@@ -199,6 +208,34 @@ fun SettingsScreen(
     var defaultSplitPart1Percent by remember(settings) {
         mutableIntStateOf(settings.defaultSplitPart1Percent)
     }
+    var healthConnectEnabled by remember(settings) {
+        mutableStateOf(settings.healthConnectEnabled)
+    }
+    var activityLightReductionPercent by remember(settings) {
+        mutableIntStateOf(settings.activityLightReductionPercent)
+    }
+    var activityIntenseReductionPercent by remember(settings) {
+        mutableIntStateOf(settings.activityIntenseReductionPercent)
+    }
+    var healthConnectStatus by remember {
+        mutableStateOf(HealthConnectStatus.UNAVAILABLE)
+    }
+
+    LaunchedEffect(Unit) {
+        healthConnectStatus = HealthConnectManager.checkStatus(context)
+    }
+
+    val healthPermissionLauncher = rememberLauncherForActivityResult(
+        contract = PermissionController.createRequestPermissionResultContract()
+    ) { granted ->
+        coroutineScope.launch {
+            healthConnectStatus = HealthConnectManager.checkStatus(context)
+            if (granted.containsAll(HealthConnectManager.REQUIRED_PERMISSIONS)) {
+                healthConnectEnabled = true
+            }
+            onHealthConnectChanged()
+        }
+    }
 
     val unitLabel = GlucoseFormatter.unitLabel(glucoseUnit)
     val bgKeyboardType = if (glucoseUnit == GlucoseUnit.MG_DL) KeyboardType.Number else KeyboardType.Decimal
@@ -264,7 +301,10 @@ fun SettingsScreen(
             correctionAlertMinUnits = parsedCorrMin,
             correctionAlertWaitMinutes = parsedCorrWait,
             widgetTransparencyPercent = widgetTransparency,
-            defaultSplitPart1Percent = defaultSplitPart1Percent.coerceIn(10, 90)
+            defaultSplitPart1Percent = defaultSplitPart1Percent.coerceIn(10, 90),
+            healthConnectEnabled = healthConnectEnabled,
+            activityLightReductionPercent = activityLightReductionPercent.coerceIn(5, 50),
+            activityIntenseReductionPercent = activityIntenseReductionPercent.coerceIn(10, 60)
         )
     }
 
@@ -1188,6 +1228,113 @@ fun SettingsScreen(
                                     )
                                 }
                             }
+                        }
+
+                        // Karte 2: Health Connect (Google Fit / Samsung Health)
+                        SettingsDetailCard {
+                            Text(
+                                text = stringResource(R.string.settings_card_health_connect),
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 16.sp
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text(
+                                        text = stringResource(R.string.settings_health_connect_toggle),
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 15.sp
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.settings_health_connect_desc),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontSize = 12.sp
+                                    )
+                                }
+                                Switch(
+                                    checked = healthConnectEnabled,
+                                    onCheckedChange = { enabled ->
+                                        healthConnectEnabled = enabled
+                                        if (enabled && healthConnectStatus == HealthConnectStatus.AVAILABLE_MISSING_PERMISSIONS) {
+                                            healthPermissionLauncher.launch(HealthConnectManager.REQUIRED_PERMISSIONS)
+                                        }
+                                    }
+                                )
+                            }
+
+                            val (statusText, statusColor) = when (healthConnectStatus) {
+                                HealthConnectStatus.AVAILABLE_GRANTED ->
+                                    stringResource(R.string.settings_health_connect_status_granted) to BgInRangeGreen
+                                HealthConnectStatus.AVAILABLE_MISSING_PERMISSIONS ->
+                                    stringResource(R.string.settings_health_connect_status_missing) to MaterialTheme.colorScheme.primary
+                                HealthConnectStatus.PROVIDER_UPDATE_REQUIRED,
+                                HealthConnectStatus.UNAVAILABLE ->
+                                    stringResource(R.string.settings_health_connect_status_unavailable) to MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                            Text(
+                                text = statusText,
+                                color = statusColor,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+
+                            if (healthConnectStatus == HealthConnectStatus.AVAILABLE_MISSING_PERMISSIONS) {
+                                OutlinedButton(
+                                    onClick = {
+                                        healthPermissionLauncher.launch(HealthConnectManager.REQUIRED_PERMISSIONS)
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(stringResource(R.string.settings_health_connect_grant))
+                                }
+                            } else if (healthConnectStatus == HealthConnectStatus.PROVIDER_UPDATE_REQUIRED) {
+                                OutlinedButton(
+                                    onClick = {
+                                        val intent = Intent(
+                                            Intent.ACTION_VIEW,
+                                            Uri.parse("market://details?id=com.google.android.apps.healthdata")
+                                        )
+                                        runCatching { context.startActivity(intent) }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(stringResource(R.string.settings_health_connect_install))
+                                }
+                            }
+
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
+
+                            Text(
+                                text = stringResource(R.string.settings_activity_light_pct, activityLightReductionPercent),
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 14.sp
+                            )
+                            Slider(
+                                value = activityLightReductionPercent.toFloat(),
+                                onValueChange = { raw ->
+                                    activityLightReductionPercent = ((raw / 5f).roundToInt() * 5).coerceIn(5, 50)
+                                },
+                                valueRange = 5f..50f,
+                                steps = 8
+                            )
+
+                            Text(
+                                text = stringResource(R.string.settings_activity_intense_pct, activityIntenseReductionPercent),
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 14.sp
+                            )
+                            Slider(
+                                value = activityIntenseReductionPercent.toFloat(),
+                                onValueChange = { raw ->
+                                    activityIntenseReductionPercent = ((raw / 5f).roundToInt() * 5).coerceIn(10, 60)
+                                },
+                                valueRange = 10f..60f,
+                                steps = 9
+                            )
                         }
                     }
 

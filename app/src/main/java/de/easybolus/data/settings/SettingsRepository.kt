@@ -77,7 +77,10 @@ data class UserSettings(
     val correctionAlertMinUnits: Double = 1.5,
     val correctionAlertWaitMinutes: Int = 20,
     val widgetTransparencyPercent: Int = 0,
-    val defaultSplitPart1Percent: Int = 60
+    val defaultSplitPart1Percent: Int = 60,
+    val healthConnectEnabled: Boolean = false,
+    val activityLightReductionPercent: Int = 15,
+    val activityIntenseReductionPercent: Int = 30
 ) {
     fun carbRatioForHour(hour: Int): Double {
         if (!useHourlyCarbRatio || hourlyCarbRatios.size != 24) return carbRatio
@@ -112,6 +115,9 @@ class SettingsRepository(private val context: Context) {
         val CORRECTION_ALERT_WAIT_MINUTES = intPreferencesKey("correction_alert_wait_minutes")
         val WIDGET_TRANSPARENCY_PERCENT = intPreferencesKey("widget_transparency_percent")
         val DEFAULT_SPLIT_PART1_PERCENT = intPreferencesKey("default_split_part1_percent")
+        val HEALTH_CONNECT_ENABLED = booleanPreferencesKey("health_connect_enabled")
+        val ACTIVITY_LIGHT_REDUCTION_PERCENT = intPreferencesKey("activity_light_reduction_percent")
+        val ACTIVITY_INTENSE_REDUCTION_PERCENT = intPreferencesKey("activity_intense_reduction_percent")
     }
 
     private fun parseBasalSchedule(raw: String?): Map<Int, BasalDaySchedule> {
@@ -183,7 +189,10 @@ class SettingsRepository(private val context: Context) {
             correctionAlertMinUnits = prefs[Keys.CORRECTION_ALERT_MIN_UNITS] ?: 1.5,
             correctionAlertWaitMinutes = prefs[Keys.CORRECTION_ALERT_WAIT_MINUTES] ?: 20,
             widgetTransparencyPercent = (prefs[Keys.WIDGET_TRANSPARENCY_PERCENT] ?: 0).coerceIn(0, 100),
-            defaultSplitPart1Percent = (prefs[Keys.DEFAULT_SPLIT_PART1_PERCENT] ?: 60).coerceIn(10, 90)
+            defaultSplitPart1Percent = (prefs[Keys.DEFAULT_SPLIT_PART1_PERCENT] ?: 60).coerceIn(10, 90),
+            healthConnectEnabled = prefs[Keys.HEALTH_CONNECT_ENABLED] ?: false,
+            activityLightReductionPercent = (prefs[Keys.ACTIVITY_LIGHT_REDUCTION_PERCENT] ?: 15).coerceIn(5, 50),
+            activityIntenseReductionPercent = (prefs[Keys.ACTIVITY_INTENSE_REDUCTION_PERCENT] ?: 30).coerceIn(10, 60)
         )
     }
 
@@ -221,6 +230,9 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.CORRECTION_ALERT_WAIT_MINUTES] = settings.correctionAlertWaitMinutes.coerceIn(1, 180)
             prefs[Keys.WIDGET_TRANSPARENCY_PERCENT] = settings.widgetTransparencyPercent.coerceIn(0, 100)
             prefs[Keys.DEFAULT_SPLIT_PART1_PERCENT] = settings.defaultSplitPart1Percent.coerceIn(10, 90)
+            prefs[Keys.HEALTH_CONNECT_ENABLED] = settings.healthConnectEnabled
+            prefs[Keys.ACTIVITY_LIGHT_REDUCTION_PERCENT] = settings.activityLightReductionPercent.coerceIn(5, 50)
+            prefs[Keys.ACTIVITY_INTENSE_REDUCTION_PERCENT] = settings.activityIntenseReductionPercent.coerceIn(10, 60)
         }
     }
 }

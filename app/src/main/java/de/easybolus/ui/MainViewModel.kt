@@ -3,6 +3,8 @@ package de.easybolus.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import de.easybolus.data.health.HealthConnectManager
+import de.easybolus.data.health.HealthConnectSnapshot
 import de.easybolus.data.local.DiaryEntryEntity
 import de.easybolus.data.local.DiaryEntryType
 import de.easybolus.data.local.EasyBolusDatabase
@@ -10,14 +12,20 @@ import de.easybolus.data.local.GlucoseReadingEntity
 import de.easybolus.data.local.TrendArrow
 import de.easybolus.data.settings.SettingsRepository
 import de.easybolus.data.settings.UserSettings
+import de.easybolus.domain.ActivityBucket
 import de.easybolus.domain.BolusCalculationResult
 import de.easybolus.domain.BolusCalculator
 import de.easybolus.domain.IobCobCalculator
+import de.easybolus.domain.RecentActivitySummary
+import de.easybolus.domain.WorkoutMarker
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.Calendar
@@ -53,13 +61,17 @@ data class HomeUiState(
     val settings: UserSettings = UserSettings(),
     val chartWindowHours: Int = 6,
     val hasJugglucoData: Boolean = false,
-    val statsByPeriod: Map<StatsPeriod, PeriodStats> = emptyMap()
+    val statsByPeriod: Map<StatsPeriod, PeriodStats> = emptyMap(),
+    val activityBuckets: List<ActivityBucket> = emptyList(),
+    val workouts: List<WorkoutMarker> = emptyList(),
+    val recentActivitySummary: RecentActivitySummary = RecentActivitySummary()
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val dao = EasyBolusDatabase.getInstance(application).dao()
     private val settingsRepo = SettingsRepository(application)
+    private val healthSnapshotFlow = MutableStateFlow(HealthConnectSnapshot())
 
     private val tickerFlow = flow {
         while (true) {
@@ -82,13 +94,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val reportReadings90d: StateFlow<List<GlucoseReadingEntity>> = dao.observeGlucoseSince(sinceMillis)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    init {
+        viewModelScope.launch {
+            settingsRepo.settingsFlow
+                .map { it.healthConnectEnabled }
+                .distinctUntilChanged()
+                .collect {
+                    refreshHealthConnect()
+                }
+        }
+    }
+
+    fun refreshHealthConnect() {
+        viewModelScope.launch {
+            val currentSettings = settingsRepo.getCurrentSettings()
+            if (!currentSettings.healthConnectEnabled) {
+                healthSnapshotFlow.value = HealthConnectSnapshot()
+                return@launch
+            }
+            healthSnapshotFlow.value = HealthConnectManager.loadLast7DaysSnapshot(getApplication())
+        }
+    }
+
     val homeUiState: StateFlow<HomeUiState> = combine(
         dao.observeLatestGlucose(),
         reportReadings90d,
         allDiaryEntries,
         settingsRepo.settingsFlow,
-        tickerFlow
-    ) { latest, readings, entries, settings, now ->
+        combine(tickerFlow, healthSnapshotFlow) { now, health -> now to health }
+    ) { latest, readings, entries, settings, (now, health) ->
         val chartCutoff = now - maxChartHistoryDays * 24L * 3600_000L
         val recentReadings = readings.filter { it.timestampMillis >= chartCutoff }
         val recentEntries = entries.filter { it.timestampMillis >= chartCutoff }.sortedBy { it.timestampMillis }
@@ -134,12 +168,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 fromMillis = now - 24L * 3600_000L,
                 toMillis = now,
                 settings = settings,
-                maxDaysForAvg = null
+                maxDaysForAvg = 1.0
             ),
             StatsPeriod.DAYS_7 to computePeriodStats(
                 readings = readings,
                 entries = entries,
-                fromMillis = now - 7L * 24 * 3600_000L,
+                fromMillis = now - 7L * 24L * 3600_000L,
                 toMillis = now,
                 settings = settings,
                 maxDaysForAvg = 7.0
@@ -147,7 +181,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             StatsPeriod.DAYS_90 to computePeriodStats(
                 readings = readings,
                 entries = entries,
-                fromMillis = now - 90L * 24 * 3600_000L,
+                fromMillis = now - 90L * 24L * 3600_000L,
                 toMillis = now,
                 settings = settings,
                 maxDaysForAvg = 90.0
@@ -165,7 +199,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             settings = settings,
             chartWindowHours = windowHours,
             hasJugglucoData = hasJuggluco,
-            statsByPeriod = statsMap
+            statsByPeriod = statsMap,
+            activityBuckets = if (settings.healthConnectEnabled) health.activityBuckets else emptyList(),
+            workouts = if (settings.healthConnectEnabled) health.workouts else emptyList(),
+            recentActivitySummary = if (settings.healthConnectEnabled) health.recentSummary else RecentActivitySummary()
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HomeUiState())
 
@@ -215,13 +252,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    fun calculateBolus(bgMgDl: Int, carbsGrams: Double): BolusCalculationResult {
+    fun calculateBolus(
+        bgMgDl: Int,
+        carbsGrams: Double,
+        activityReductionPercent: Int = 0
+    ): BolusCalculationResult {
         val state = homeUiState.value
         return BolusCalculator.calculate(
             currentBgMgDl = bgMgDl,
             carbsGrams = carbsGrams,
             activeIob = state.currentIob,
-            settings = state.settings
+            settings = state.settings,
+            activeCob = state.currentCob,
+            activityReductionPercent = activityReductionPercent
         )
     }
 

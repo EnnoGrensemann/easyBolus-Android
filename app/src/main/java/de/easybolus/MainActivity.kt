@@ -107,8 +107,17 @@ private fun EasyBolusRoot(
                 showBasalReminderDialog = true
             }
         }
+        val lifecycleObserver = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshHealthConnect()
+            }
+        }
         activity.addOnNewIntentListener(listener)
-        onDispose { activity.removeOnNewIntentListener(listener) }
+        activity.lifecycle.addObserver(lifecycleObserver)
+        onDispose {
+            activity.removeOnNewIntentListener(listener)
+            activity.lifecycle.removeObserver(lifecycleObserver)
+        }
     }
 
     val isDark = isEasyBolusDarkTheme(settings.themeMode)
@@ -235,6 +244,7 @@ private fun EasyBolusRoot(
                     onRestoreFullBackupJson = { json, onResult ->
                         viewModel.restoreFullBackupJson(json, onResult)
                     },
+                    onHealthConnectChanged = { viewModel.refreshHealthConnect() },
                     modifier = Modifier.fillMaxSize()
                 )
             }
@@ -246,6 +256,7 @@ private fun EasyBolusRoot(
                 currentIob = homeState.currentIob,
                 currentCob = homeState.currentCob,
                 settings = settings,
+                recentActivitySummary = homeState.recentActivitySummary,
                 onDismiss = { showBolusSheet = false },
                 onSaveBolusAndCarbs = { bolus, carbs, note, bg, timestampMillis, carbSpeed ->
                     viewModel.saveBolusAndCarbs(bolus, carbs, note, bg, timestampMillis, carbSpeed)

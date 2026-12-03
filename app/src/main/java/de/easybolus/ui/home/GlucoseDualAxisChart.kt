@@ -51,8 +51,10 @@ import de.easybolus.data.local.DiaryEntryType
 import de.easybolus.data.local.GlucoseReadingEntity
 import de.easybolus.data.settings.GlucoseUnit
 import de.easybolus.data.settings.UserSettings
+import de.easybolus.domain.ActivityBucket
 import de.easybolus.domain.GlucoseFormatter
 import de.easybolus.domain.IobCobCalculator
+import de.easybolus.domain.WorkoutMarker
 import de.easybolus.ui.theme.BgHighOrange
 import de.easybolus.ui.theme.BgInRangeGreen
 import de.easybolus.ui.theme.BgLowRed
@@ -78,6 +80,8 @@ fun GlucoseDualAxisChart(
     entries: List<DiaryEntryEntity>,
     settings: UserSettings,
     windowHours: Int = 6,
+    activityBuckets: List<ActivityBucket> = emptyList(),
+    workouts: List<WorkoutMarker> = emptyList(),
     modifier: Modifier = Modifier
 ) {
     val locale = Locale.getDefault()
@@ -226,6 +230,51 @@ fun GlucoseDualAxisChart(
                 topLeft = Offset(leftPad, bandTop),
                 size = Size(chartW, (bandBottom - bandTop).coerceAtLeast(0f))
             )
+
+            // 1b. Health Connect: Workouts als vertikale Zeitbänder & stündliche Aktivitätsbalken am unteren Rand
+            val activityColor = Color(0xFF00ACC1)
+            workouts.forEach { w ->
+                if (w.endMillis >= startTime && w.startMillis <= endTime) {
+                    val xStart = xForTime(w.startMillis.coerceAtLeast(startTime))
+                    val xEnd = xForTime(w.endMillis.coerceAtMost(endTime))
+                    val bandW = (xEnd - xStart).coerceAtLeast(4.dp.toPx())
+                    drawRect(
+                        color = activityColor.copy(alpha = 0.16f),
+                        topLeft = Offset(xStart, topPad),
+                        size = Size(bandW, chartH)
+                    )
+                    val labelPaint = android.graphics.Paint().apply {
+                        color = activityColor.toArgb()
+                        textSize = 9.sp.toPx()
+                        isAntiAlias = true
+                        isFakeBoldText = true
+                    }
+                    drawContext.canvas.nativeCanvas.drawText(
+                        w.title.take(14),
+                        (xStart + 3.dp.toPx()).coerceAtMost(leftPad + chartW - 40.dp.toPx()),
+                        topPad + 12.dp.toPx(),
+                        labelPaint
+                    )
+                }
+            }
+
+            val visibleBuckets = activityBuckets.filter { it.endMillis >= startTime && it.startMillis <= endTime && it.steps > 0L }
+            if (visibleBuckets.isNotEmpty()) {
+                val maxBucketSteps = max(1500L, visibleBuckets.maxOf { it.steps }).toFloat()
+                val maxBarH = chartH * 0.16f
+                visibleBuckets.forEach { bucket ->
+                    val bStart = xForTime(bucket.startMillis.coerceAtLeast(startTime))
+                    val bEnd = xForTime(bucket.endMillis.coerceAtMost(endTime))
+                    val bWidth = (bEnd - bStart - 2.dp.toPx()).coerceAtLeast(3.dp.toPx())
+                    val barH = (bucket.steps / maxBucketSteps).coerceIn(0.08f, 1f) * maxBarH
+                    drawRect(
+                        color = activityColor.copy(alpha = 0.34f),
+                        topLeft = Offset(bStart + 1.dp.toPx(), topPad + chartH - barH),
+                        size = Size(bWidth, barH)
+                    )
+                }
+            }
+
             val targetY = yForBgMgDl(settings.targetBg.toFloat())
             drawLine(
                 color = targetLineColor,
@@ -545,6 +594,18 @@ fun GlucoseDualAxisChart(
                     Spacer(modifier = Modifier.width(4.dp))
                     Text("COB", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium)
                 }
+                if (workouts.isNotEmpty() || activityBuckets.isNotEmpty()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(Color(0xFF00ACC1)))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = stringResource(R.string.bolus_activity_label),
+                            fontSize = 10.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
                 if (isPanned) {
                     val centerMs = System.currentTimeMillis() - panBackMillis - (visibleHours * 1800_000f).toLong()
                     Text(
@@ -593,9 +654,16 @@ fun GlucoseDualAxisChart(
                 diaHours = settings.diaHours,
                 peakMinutes = settings.insulinType.peakMinutes
             )
+            val workoutAtTime = workouts.firstOrNull { displayMs in it.startMillis..it.endMillis }
+            val bucketAtTime = activityBuckets.firstOrNull { displayMs in it.startMillis..it.endMillis && it.steps > 0L }
+            val activityPart = when {
+                workoutAtTime != null -> " · ${workoutAtTime.title}"
+                bucketAtTime != null -> " · ${bucketAtTime.steps} Schr."
+                else -> ""
+            }
             val bgPart = nearest?.let { "${GlucoseFormatter.formatValue(it.mgDl, unit, locale)} $unitLabel · " } ?: ""
             val timeStr = if (isPanned) dateTimeFormat.format(Date(displayMs)) else timeFormat.format(Date(displayMs))
-            val label = "$timeStr · ${bgPart}IOB ${String.format(locale, "%.1f %s", iobAtTime, ieUnit)}"
+            val label = "$timeStr · ${bgPart}IOB ${String.format(locale, "%.1f %s", iobAtTime, ieUnit)}$activityPart"
 
             Surface(
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),

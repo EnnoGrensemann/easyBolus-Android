@@ -1,6 +1,6 @@
 # easyBOLUS
 
-**Version 1.5.2** · Entwickelt vollständig mit **Antigravity**
+**Version 1.5.3** · Entwickelt vollständig mit **Antigravity**
 
 Eine moderne, schlanke Android-App (Jetpack Compose / Material 3) zur schnellen Bolus-Berechnung, Dokumentation von Kohlenhydraten, Bolus- & Basal-Insulin, detaillierten Berichten (TIR & AGP) sowie zur Live-Anzeige von CGM-Glukosewerten aus **Juggluco / xDrip** – oder komplett manuell ohne Sensor.
 
@@ -40,12 +40,13 @@ Eine moderne, schlanke Android-App (Jetpack Compose / Material 3) zur schnellen 
   - Großer Live-Blutzuckerwert mit farbigem Statuspunkt, Trendpfeil, **`Δ`-Delta**, Zeitstempel sowie **IOB** (*Insulin on Board*) und **COB** (*Carbs on Board*) als kompakte Badges.
   - Veraltete CGM-Werte (> 15 Min.) werden automatisch als `---` markiert.
   - **Kompakte Statistik-Leiste** für **Heute**, **24h**, **7 Tage** und **90 Tage** (Low / TIR / High, Ø BZ, GMI / eHbA1c, Bolus & KH).
-  - **Interaktiver Dual-Axis-Chart** über die letzten **7 Tage** mit automatischer Y-Achsen-Skalierung, Zwei-Finger-Zoom (bis 24 h), freiem Verschieben (Pan), Crosshair-Inspektion und dezenten IOB-/COB-Kurven.
+  - **Interaktiver Dual-Axis-Chart** über die letzten **7 Tage** mit automatischer Y-Achsen-Skalierung, Zwei-Finger-Zoom (bis 24 h), freiem Verschieben (Pan), Crosshair-Inspektion, IOB-/COB-Kurven sowie **Workouts & Aktivitätsbalken** aus **Health Connect** (Google Fit / Samsung Health).
   - Kontrastreiches **Warnrot** für Unterzuckerungen – optimiert für gute Unterscheidbarkeit bei Rot-Grün-Sehschwäche.
 - **Bolus-Rechner, Split-Bolus & Schnell-Eintrag**
   - Berechnet Mahlzeiten- und Korrekturbolus anhand von Zielwert, ISF, aktivem **IOB** (exponentielle Wirkungskurve für Schnell / Ultra-Schnell) und **Tages- oder stündlichen Faktoren (00–23 Uhr)**.
   - Wahlweise Eingabe als **`KH/IE`**, **`IE/10KH`** oder **`IE/BE` (1 BE = 12 g KH)** inkl. automatischer Umrechnung für Tages- und 24-Stunden-Faktoren.
   - **KH-Geschwindigkeit (Schnell / Normal / Langsam):** Direkt neben der KH-Eingabe per Icon wählbar (1,5 h / 3,0 h / 5,0 h COB-Resorption); bei langsamen Mahlzeiten wird die Split-Funktion hervorgehoben.
+  - **Aktivität / Sport (Health Connect):** Erkennt über Google Fit / Samsung Health automatisch leichte Bewegung (`-15 %`) oder intensive Workouts (`-30 %`), per Tipp direkt im Rechner umschaltbar.
   - **Split-Bolus:** Aufteilung der Dosis (Standard-Verhältnis in den Einstellungen festlegbar) mit zeitlich geplanter Erinnerung für Teil 2 (inkl. *Jetzt gespritzt*, *+30 Min*, *Verwerfen* sowie In-App-Anpassung).
   - **KH-Empfehlung unter Berücksichtigung von COB:** Wenn BZ oder überschüssiges IOB unter den Zielwert führen, zeigt der Rechner die benötigten Gramm KH an (abzüglich bereits aktiver COB) – per Tipp direkt übernehmbar.
   - Rundung auf die eingestellte **Pen-Schrittweite** (`0,5 IE` oder `1,0 IE`) inkl. `− / +`-Stepper, ausklappbaren Berechnungsdetails und kurzer Spritzerinnerung nach dem Speichern.

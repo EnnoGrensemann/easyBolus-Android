@@ -302,4 +302,29 @@
     <string name="notif_basal_dose_unset">Adjust dose</string>
     <string name="basal_dialog_title">Confirm basal insulin</string>
     <string name="basal_dialog_subtitle">Adjust dose if needed and log to diary</string>
+
+    <!-- Health Connect (Google Fit / Samsung Health) -->
+    <string name="settings_card_health_connect">Health Connect (Google Fit / Samsung Health)</string>
+    <string name="settings_health_connect_toggle">Include activity data</string>
+    <string name="settings_health_connect_desc">Shows steps &amp; workouts in the chart and suggests bolus reduction after exercise.</string>
+    <string name="settings_health_connect_grant">Grant permissions</string>
+    <string name="settings_health_connect_install">Open / install Health Connect</string>
+    <string name="settings_health_connect_status_granted">Connected (steps, calories &amp; workouts)</string>
+    <string name="settings_health_connect_status_missing">Permissions missing</string>
+    <string name="settings_health_connect_status_unavailable">Health Connect unavailable on this device</string>
+    <string name="settings_activity_light_pct">Light activity (reduction): -%1$d%%</string>
+    <string name="settings_activity_intense_pct">Intense exercise (reduction): -%1$d%%</string>
+    <string name="bolus_activity_label">Activity</string>
+    <string name="bolus_activity_none">Off</string>
+    <string name="bolus_activity_light">Light -%1$d%%</string>
+    <string name="bolus_activity_intense">Intense -%1$d%%</string>
+    <string name="bolus_activity_detected_steps">%1$d steps (90m)</string>
+    <string name="bolus_activity_calc_line">Activity reduction (-%1$d%%)</string>
+    <string name="workout_running">Running</string>
+    <string name="workout_walking">Walking</string>
+    <string name="workout_cycling">Cycling</string>
+    <string name="workout_swimming">Swimming</string>
+    <string name="workout_strength">Strength</string>
+    <string name="workout_hiking">Hiking</string>
+    <string name="workout_generic">Workout</string>
 </resources>

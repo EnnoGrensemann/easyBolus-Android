@@ -295,6 +295,8 @@ fun HomeScreen(
                     entries = uiState.chartEntries,
                     settings = uiState.settings,
                     windowHours = uiState.chartWindowHours,
+                    activityBuckets = uiState.activityBuckets,
+                    workouts = uiState.workouts,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 4.dp, vertical = 4.dp)

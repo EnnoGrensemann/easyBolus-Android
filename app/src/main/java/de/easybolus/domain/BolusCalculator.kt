@@ -13,7 +13,8 @@ data class BolusCalculationResult(
     val activeCob: Double = 0.0,
     val rawTotal: Double,
     val recommendedUnits: Double,
-    val recommendedCarbsGrams: Int = 0
+    val recommendedCarbsGrams: Int = 0,
+    val activityReductionPercent: Int = 0
 )
 
 object BolusCalculator {
@@ -23,6 +24,7 @@ object BolusCalculator {
      * - Feste oder stündliche Faktoren (KH-Faktor, ISF, Zielwert)
      * - Aktives IOB wird abgezogen
      * - Kein COB-Aufschlag auf den Insulin-Bolus (Sicherheit gegen Doppel-Bolus)
+     * - Optionale prozentuale Reduktion bei erkannter/gewählter Aktivität
      * - Rundung auf Pen-Schrittweite (0,5 IE oder 1,0 IE)
      * - Bei negativem Gesamtergebnis (niedriger BZ / Überschuss-IOB) Empfehlung zusätzlicher KH
      *   abzüglich bereits aktiver KH (COB)
@@ -33,7 +35,8 @@ object BolusCalculator {
         activeIob: Double,
         settings: UserSettings,
         hourOfDay: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
-        activeCob: Double = 0.0
+        activeCob: Double = 0.0,
+        activityReductionPercent: Int = 0
     ): BolusCalculationResult {
         val activeCarbRatio = settings.carbRatioForHour(hourOfDay)
         val mealBolus = if (carbsGrams > 0.0 && activeCarbRatio > 0.0) {
@@ -49,7 +52,13 @@ object BolusCalculator {
         }
 
         val signedTotal = mealBolus + correctionBolus - activeIob
-        val rawTotal = max(0.0, signedTotal)
+        val clampedReduction = activityReductionPercent.coerceIn(0, 60)
+        val preActivityTotal = max(0.0, signedTotal)
+        val rawTotal = if (preActivityTotal > 0.0 && clampedReduction > 0) {
+            preActivityTotal * (1.0 - clampedReduction / 100.0)
+        } else {
+            preActivityTotal
+        }
         val recommended = roundToPenStep(rawTotal, settings.penStepSize)
 
         val safeCob = activeCob.coerceAtLeast(0.0)
@@ -70,7 +79,8 @@ object BolusCalculator {
             activeCob = safeCob,
             rawTotal = rawTotal,
             recommendedUnits = recommended,
-            recommendedCarbsGrams = recommendedCarbsGrams
+            recommendedCarbsGrams = recommendedCarbsGrams,
+            activityReductionPercent = clampedReduction
         )
     }
 

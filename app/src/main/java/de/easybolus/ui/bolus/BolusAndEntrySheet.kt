@@ -67,15 +67,19 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.filled.DirectionsRun
 import de.easybolus.R
 import de.easybolus.data.local.CarbSpeed
 import de.easybolus.data.local.DiaryEntryType
 import de.easybolus.data.settings.CarbFactorMode
 import de.easybolus.data.settings.GlucoseUnit
 import de.easybolus.data.settings.UserSettings
+import de.easybolus.domain.ActivityBolusAdvisor
+import de.easybolus.domain.ActivityLevel
 import de.easybolus.domain.BolusCalculator
 import de.easybolus.domain.CarbFactorFormatter
 import de.easybolus.domain.GlucoseFormatter
+import de.easybolus.domain.RecentActivitySummary
 import de.easybolus.domain.SplitBolusCalculator
 import de.easybolus.ui.theme.CobPillBg
 import java.text.SimpleDateFormat
@@ -91,6 +95,7 @@ fun BolusAndEntrySheet(
     currentIob: Double,
     currentCob: Double = 0.0,
     settings: UserSettings,
+    recentActivitySummary: RecentActivitySummary = RecentActivitySummary(),
     onDismiss: () -> Unit,
     onSaveBolusAndCarbs: (bolusUnits: Double, carbsGrams: Double, note: String?, bgAtTime: Int?, timestampMillis: Long, carbSpeed: CarbSpeed) -> Unit,
     onSaveSplitBolus: (part1Units: Double, part2Units: Double, delayMinutes: Int, carbsGrams: Double, note: String?, bgAtTime: Int?, timestampMillis: Long, carbSpeed: CarbSpeed) -> Unit,
@@ -130,6 +135,7 @@ fun BolusAndEntrySheet(
                     currentIob = currentIob,
                     currentCob = currentCob,
                     settings = settings,
+                    recentActivitySummary = recentActivitySummary,
                     onSave = { bolus, carbs, note, bg, carbSpeed ->
                         onSaveBolusAndCarbs(bolus, carbs, note, bg, System.currentTimeMillis(), carbSpeed)
                         onDismiss()
@@ -293,6 +299,7 @@ private fun BolusCalculatorTab(
     currentIob: Double,
     currentCob: Double,
     settings: UserSettings,
+    recentActivitySummary: RecentActivitySummary = RecentActivitySummary(),
     onSave: (bolusUnits: Double, carbsGrams: Double, note: String?, bgAtTime: Int?, carbSpeed: CarbSpeed) -> Unit,
     onSaveSplit: (part1Units: Double, part2Units: Double, delayMinutes: Int, carbsGrams: Double, note: String?, bgAtTime: Int?, carbSpeed: CarbSpeed) -> Unit
 ) {
@@ -304,6 +311,9 @@ private fun BolusCalculatorTab(
     var bgInput by remember { mutableStateOf(GlucoseFormatter.formatInputValue(initialBgMgDl, unit)) }
     var carbsInput by remember { mutableStateOf("") }
     var carbSpeed by remember { mutableStateOf(CarbSpeed.NORMAL) }
+    var activityLevel by remember(recentActivitySummary.suggestedLevel) {
+        mutableStateOf(recentActivitySummary.suggestedLevel)
+    }
     var noteInput by remember { mutableStateOf("") }
     var showNoteField by remember { mutableStateOf(false) }
     var showCalcDetails by remember { mutableStateOf(false) }
@@ -320,13 +330,20 @@ private fun BolusCalculatorTab(
         CarbFactorMode.IE_PER_BE -> stringResource(R.string.factor_mode_ie_per_be)
     }
 
+    val activityReductionPct = ActivityBolusAdvisor.reductionPercentFor(
+        level = activityLevel,
+        lightPercent = settings.activityLightReductionPercent,
+        intensePercent = settings.activityIntenseReductionPercent
+    )
+
     val result = BolusCalculator.calculate(
         currentBgMgDl = bgValMgDl,
         carbsGrams = carbsVal,
         activeIob = currentIob,
         settings = settings,
         hourOfDay = currentHour,
-        activeCob = currentCob
+        activeCob = currentCob,
+        activityReductionPercent = activityReductionPct
     )
 
     var manualOverride by remember(result.recommendedUnits) {
@@ -418,6 +435,30 @@ private fun BolusCalculatorTab(
                         value = -result.activeIob,
                         ieUnit = ieUnit
                     )
+                    if (result.activityReductionPercent > 0) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = stringResource(R.string.bolus_activity_calc_line, result.activityReductionPercent),
+                                color = MaterialTheme.colorScheme.primary,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = "-${result.activityReductionPercent} %",
+                                color = MaterialTheme.colorScheme.primary,
+                                style = TextStyle(
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFeatureSettings = "tnum"
+                                )
+                            )
+                        }
+                    }
                     if (currentCob > 0.0) {
                         Row(
                             modifier = Modifier
@@ -617,6 +658,78 @@ private fun BolusCalculatorTab(
             selected = carbSpeed,
             onSelect = { carbSpeed = it }
         )
+    }
+
+    Spacer(modifier = Modifier.height(10.dp))
+
+    // Aktivität / Sport (Aus | Leicht -15 % | Intensiv -30 %)
+    val detectedLabel = when {
+        recentActivitySummary.latestWorkoutIn3h != null -> recentActivitySummary.latestWorkoutIn3h.title
+        recentActivitySummary.stepsLast90m >= ActivityBolusAdvisor.LIGHT_STEPS_THRESHOLD ->
+            stringResource(R.string.bolus_activity_detected_steps, recentActivitySummary.stepsLast90m.toInt())
+        else -> null
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Default.DirectionsRun,
+                contentDescription = stringResource(R.string.bolus_activity_label),
+                tint = if (activityLevel != ActivityLevel.NONE) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                modifier = Modifier.size(18.dp)
+            )
+            listOf(
+                ActivityLevel.NONE to stringResource(R.string.bolus_activity_none),
+                ActivityLevel.LIGHT to stringResource(R.string.bolus_activity_light, settings.activityLightReductionPercent),
+                ActivityLevel.INTENSE to stringResource(R.string.bolus_activity_intense, settings.activityIntenseReductionPercent)
+            ).forEach { (level, label) ->
+                val selected = activityLevel == level
+                Surface(
+                    onClick = { activityLevel = level },
+                    color = if (selected) {
+                        if (level == ActivityLevel.NONE) {
+                            MaterialTheme.colorScheme.surfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.primaryContainer
+                        }
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                    },
+                    contentColor = if (selected && level != ActivityLevel.NONE) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = label,
+                        fontSize = 12.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        modifier = Modifier.padding(vertical = 7.dp, horizontal = 6.dp)
+                    )
+                }
+            }
+        }
+        if (detectedLabel != null) {
+            Text(
+                text = detectedLabel,
+                color = MaterialTheme.colorScheme.primary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(start = 24.dp)
+            )
+        }
     }
 
     Spacer(modifier = Modifier.height(10.dp))
