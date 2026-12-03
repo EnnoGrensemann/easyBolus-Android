@@ -258,20 +258,45 @@ fun GlucoseDualAxisChart(
                 }
             }
 
-            val visibleBuckets = activityBuckets.filter { it.endMillis >= startTime && it.startMillis <= endTime && it.steps > 0L }
+            val visibleBuckets = activityBuckets.filter {
+                it.endMillis >= startTime && it.startMillis <= endTime && it.steps >= 300L
+            }
             if (visibleBuckets.isNotEmpty()) {
                 val maxBucketSteps = max(1500L, visibleBuckets.maxOf { it.steps }).toFloat()
                 val maxBarH = chartH * 0.16f
+                val stepLabelPaint = android.graphics.Paint().apply {
+                    color = activityColor.toArgb()
+                    textSize = 8.5f.sp.toPx()
+                    textAlign = android.graphics.Paint.Align.CENTER
+                    isAntiAlias = true
+                    isFakeBoldText = true
+                }
                 visibleBuckets.forEach { bucket ->
                     val bStart = xForTime(bucket.startMillis.coerceAtLeast(startTime))
                     val bEnd = xForTime(bucket.endMillis.coerceAtMost(endTime))
-                    val bWidth = (bEnd - bStart - 2.dp.toPx()).coerceAtLeast(3.dp.toPx())
-                    val barH = (bucket.steps / maxBucketSteps).coerceIn(0.08f, 1f) * maxBarH
-                    drawRect(
-                        color = activityColor.copy(alpha = 0.34f),
-                        topLeft = Offset(bStart + 1.dp.toPx(), topPad + chartH - barH),
-                        size = Size(bWidth, barH)
+                    val bWidth = (bEnd - bStart - 3.dp.toPx()).coerceAtLeast(4.dp.toPx())
+                    val barH = (bucket.steps / maxBucketSteps).coerceIn(0.12f, 1f) * maxBarH
+                    val barLeft = bStart + 1.5f.dp.toPx()
+                    val barTop = topPad + chartH - barH
+                    drawRoundRect(
+                        color = activityColor.copy(alpha = 0.42f),
+                        topLeft = Offset(barLeft, barTop),
+                        size = Size(bWidth, barH),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx(), 3.dp.toPx())
                     )
+                    if (bucket.steps >= 500L && bWidth >= 14.dp.toPx()) {
+                        val stepText = if (bucket.steps >= 1000L) {
+                            String.format(locale, "%.1fk", bucket.steps / 1000.0)
+                        } else {
+                            bucket.steps.toString()
+                        }
+                        drawContext.canvas.nativeCanvas.drawText(
+                            stepText,
+                            barLeft + bWidth / 2f,
+                            (barTop - 3.dp.toPx()).coerceAtLeast(topPad + 10.dp.toPx()),
+                            stepLabelPaint
+                        )
+                    }
                 }
             }
 

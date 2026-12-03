@@ -146,7 +146,8 @@ object HealthConnectManager {
         val suggestedLevel = ActivityBolusAdvisor.suggestLevel(
             stepsLast90m = steps90m,
             activeKcalLast90m = kcal90m,
-            hasRecentWorkoutIn3h = recentWorkout != null
+            hasRecentWorkoutIn3h = recentWorkout != null,
+            isLightWorkoutOnly = recentWorkout?.exerciseType == ExerciseSessionRecord.EXERCISE_TYPE_WALKING
         )
 
         return HealthConnectSnapshot(

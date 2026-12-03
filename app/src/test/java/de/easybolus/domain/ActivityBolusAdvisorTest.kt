@@ -49,6 +49,17 @@ class ActivityBolusAdvisorTest {
     }
 
     @Test
+    fun suggestsLightForWalkingWorkout() {
+        val level = ActivityBolusAdvisor.suggestLevel(
+            stepsLast90m = 900L,
+            activeKcalLast90m = 80.0,
+            hasRecentWorkoutIn3h = true,
+            isLightWorkoutOnly = true
+        )
+        assertEquals(ActivityLevel.LIGHT, level)
+    }
+
+    @Test
     fun bolusCalculatorAppliesActivityReductionBeforeRounding() {
         val settings = UserSettings(
             carbRatio = 10.0,

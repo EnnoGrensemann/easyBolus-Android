@@ -36,11 +36,12 @@ object ActivityBolusAdvisor {
     fun suggestLevel(
         stepsLast90m: Long,
         activeKcalLast90m: Double,
-        hasRecentWorkoutIn3h: Boolean
+        hasRecentWorkoutIn3h: Boolean,
+        isLightWorkoutOnly: Boolean = false
     ): ActivityLevel {
         return when {
-            hasRecentWorkoutIn3h || activeKcalLast90m >= INTENSE_KCAL_THRESHOLD -> ActivityLevel.INTENSE
-            stepsLast90m >= LIGHT_STEPS_THRESHOLD || activeKcalLast90m >= LIGHT_KCAL_THRESHOLD -> ActivityLevel.LIGHT
+            (hasRecentWorkoutIn3h && !isLightWorkoutOnly) || activeKcalLast90m >= INTENSE_KCAL_THRESHOLD -> ActivityLevel.INTENSE
+            hasRecentWorkoutIn3h || stepsLast90m >= LIGHT_STEPS_THRESHOLD || activeKcalLast90m >= LIGHT_KCAL_THRESHOLD -> ActivityLevel.LIGHT
             else -> ActivityLevel.NONE
         }
     }
