@@ -1285,11 +1285,31 @@ fun SettingsScreen(
                             if (healthConnectStatus == HealthConnectStatus.AVAILABLE_MISSING_PERMISSIONS) {
                                 OutlinedButton(
                                     onClick = {
-                                        healthPermissionLauncher.launch(HealthConnectManager.REQUIRED_PERMISSIONS)
+                                        runCatching {
+                                            healthPermissionLauncher.launch(HealthConnectManager.REQUIRED_PERMISSIONS)
+                                        }.onFailure {
+                                            runCatching {
+                                                context.startActivity(
+                                                    Intent(androidx.health.connect.client.HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)
+                                                )
+                                            }
+                                        }
                                     },
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(stringResource(R.string.settings_health_connect_grant))
+                                }
+                                TextButton(
+                                    onClick = {
+                                        runCatching {
+                                            context.startActivity(
+                                                Intent(androidx.health.connect.client.HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)
+                                            )
+                                        }
+                                    },
+                                    modifier = Modifier.align(Alignment.End)
+                                ) {
+                                    Text(stringResource(R.string.settings_health_connect_install), fontSize = 12.sp)
                                 }
                             } else if (healthConnectStatus == HealthConnectStatus.PROVIDER_UPDATE_REQUIRED) {
                                 OutlinedButton(
