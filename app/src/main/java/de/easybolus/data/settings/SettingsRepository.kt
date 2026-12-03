@@ -37,6 +37,11 @@ enum class InsulinType(val label: String, val shortLabel: String, val peakMinute
     ULTRA_RAPID("Ultra-Schnell (Fiasp / Lyumjev)", "Ultra-Schnell (55 min)", 55.0)
 }
 
+enum class ActivityChartMode {
+    INTEGRATED,
+    SEPARATE
+}
+
 /**
  * Tageszeitplan für die Basal-Erinnerung.
  * @param enabled Ob an diesem Wochentag erinnert wird.
@@ -80,7 +85,8 @@ data class UserSettings(
     val defaultSplitPart1Percent: Int = 60,
     val healthConnectEnabled: Boolean = false,
     val activityLightReductionPercent: Int = 15,
-    val activityIntenseReductionPercent: Int = 30
+    val activityIntenseReductionPercent: Int = 30,
+    val activityChartMode: ActivityChartMode = ActivityChartMode.INTEGRATED
 ) {
     fun carbRatioForHour(hour: Int): Double {
         if (!useHourlyCarbRatio || hourlyCarbRatios.size != 24) return carbRatio
@@ -118,6 +124,7 @@ class SettingsRepository(private val context: Context) {
         val HEALTH_CONNECT_ENABLED = booleanPreferencesKey("health_connect_enabled")
         val ACTIVITY_LIGHT_REDUCTION_PERCENT = intPreferencesKey("activity_light_reduction_percent")
         val ACTIVITY_INTENSE_REDUCTION_PERCENT = intPreferencesKey("activity_intense_reduction_percent")
+        val ACTIVITY_CHART_MODE = stringPreferencesKey("activity_chart_mode")
     }
 
     private fun parseBasalSchedule(raw: String?): Map<Int, BasalDaySchedule> {
@@ -192,7 +199,10 @@ class SettingsRepository(private val context: Context) {
             defaultSplitPart1Percent = (prefs[Keys.DEFAULT_SPLIT_PART1_PERCENT] ?: 60).coerceIn(10, 90),
             healthConnectEnabled = prefs[Keys.HEALTH_CONNECT_ENABLED] ?: false,
             activityLightReductionPercent = (prefs[Keys.ACTIVITY_LIGHT_REDUCTION_PERCENT] ?: 15).coerceIn(5, 50),
-            activityIntenseReductionPercent = (prefs[Keys.ACTIVITY_INTENSE_REDUCTION_PERCENT] ?: 30).coerceIn(10, 60)
+            activityIntenseReductionPercent = (prefs[Keys.ACTIVITY_INTENSE_REDUCTION_PERCENT] ?: 30).coerceIn(10, 60),
+            activityChartMode = prefs[Keys.ACTIVITY_CHART_MODE]
+                ?.let { raw -> ActivityChartMode.entries.firstOrNull { it.name == raw } }
+                ?: ActivityChartMode.INTEGRATED
         )
     }
 
@@ -233,6 +243,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.HEALTH_CONNECT_ENABLED] = settings.healthConnectEnabled
             prefs[Keys.ACTIVITY_LIGHT_REDUCTION_PERCENT] = settings.activityLightReductionPercent.coerceIn(5, 50)
             prefs[Keys.ACTIVITY_INTENSE_REDUCTION_PERCENT] = settings.activityIntenseReductionPercent.coerceIn(10, 60)
+            prefs[Keys.ACTIVITY_CHART_MODE] = settings.activityChartMode.name
         }
     }
 }

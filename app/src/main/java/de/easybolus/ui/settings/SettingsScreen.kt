@@ -84,6 +84,7 @@ import androidx.health.connect.client.PermissionController
 import de.easybolus.R
 import de.easybolus.data.health.HealthConnectManager
 import de.easybolus.data.health.HealthConnectStatus
+import de.easybolus.data.settings.ActivityChartMode
 import de.easybolus.data.settings.BasalDaySchedule
 import de.easybolus.data.settings.CarbFactorMode
 import de.easybolus.data.settings.GlucoseUnit
@@ -217,6 +218,9 @@ fun SettingsScreen(
     var activityIntenseReductionPercent by remember(settings) {
         mutableIntStateOf(settings.activityIntenseReductionPercent)
     }
+    var activityChartMode by remember(settings) {
+        mutableStateOf(settings.activityChartMode)
+    }
     var healthConnectStatus by remember {
         mutableStateOf(HealthConnectStatus.UNAVAILABLE)
     }
@@ -304,7 +308,8 @@ fun SettingsScreen(
             defaultSplitPart1Percent = defaultSplitPart1Percent.coerceIn(10, 90),
             healthConnectEnabled = healthConnectEnabled,
             activityLightReductionPercent = activityLightReductionPercent.coerceIn(5, 50),
-            activityIntenseReductionPercent = activityIntenseReductionPercent.coerceIn(10, 60)
+            activityIntenseReductionPercent = activityIntenseReductionPercent.coerceIn(10, 60),
+            activityChartMode = activityChartMode
         )
     }
 
@@ -664,6 +669,26 @@ fun SettingsScreen(
                                 steps = 19,
                                 modifier = Modifier.fillMaxWidth()
                             )
+
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
+
+                            Text(
+                                text = stringResource(R.string.settings_activity_chart_mode),
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 14.sp
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(
+                                    selected = activityChartMode == ActivityChartMode.INTEGRATED,
+                                    onClick = { activityChartMode = ActivityChartMode.INTEGRATED },
+                                    label = { Text(stringResource(R.string.settings_activity_chart_integrated)) }
+                                )
+                                FilterChip(
+                                    selected = activityChartMode == ActivityChartMode.SEPARATE,
+                                    onClick = { activityChartMode = ActivityChartMode.SEPARATE },
+                                    label = { Text(stringResource(R.string.settings_activity_chart_separate)) }
+                                )
+                            }
                         }
                     }
 

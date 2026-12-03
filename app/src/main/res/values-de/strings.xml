@@ -327,4 +327,8 @@
     <string name="workout_strength">Krafttraining</string>
     <string name="workout_hiking">Wandern</string>
     <string name="workout_generic">Training</string>
+    <string name="settings_activity_chart_mode">Aktivitäts-Anzeige im Chart</string>
+    <string name="settings_activity_chart_integrated">Integriert</string>
+    <string name="settings_activity_chart_separate">Extra (darunter)</string>
+    <string name="chart_axis_steps">Schritte</string>
 </resources>

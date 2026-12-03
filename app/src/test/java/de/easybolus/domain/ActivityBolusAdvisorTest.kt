@@ -81,4 +81,23 @@ class ActivityBolusAdvisorTest {
         assertEquals(3.5, res.recommendedUnits, 0.001)
         assertEquals(30, res.activityReductionPercent)
     }
+
+    @Test
+    fun bucketHourlyStepsIgnores24hSummariesAndDeduplicatesSources() {
+        val h10 = 1_700_000_000_000L - (1_700_000_000_000L % 3_600_000L)
+        val h02 = h10 - 8 * 3_600_000L
+        val intervals = listOf(
+            // 24h-Tageszusammenfassung (z. B. Samsung Health) -> muss ignoriert werden!
+            ActivityBolusAdvisor.StepInterval(h02, h02 + 24 * 3_600_000L, 7400L, "com.sec.android.app.shealth"),
+            // Granularer Spaziergang um 10:15–10:45 (1200 Schritte) aus zwei Quellen
+            ActivityBolusAdvisor.StepInterval(h10 + 15 * 60_000L, h10 + 45 * 60_000L, 1200L, "com.google.android.apps.fitness"),
+            ActivityBolusAdvisor.StepInterval(h10 + 15 * 60_000L, h10 + 45 * 60_000L, 1150L, "com.sec.android.app.shealth")
+        )
+
+        val buckets = ActivityBolusAdvisor.bucketHourlySteps(intervals)
+        assertEquals(1, buckets.size)
+        assertEquals(h10, buckets[0].startMillis)
+        assertEquals(1200L, buckets[0].steps)
+        assertEquals(0L, ActivityBolusAdvisor.stepsInWindow(intervals, h02, h02 + 3_600_000L))
+    }
 }

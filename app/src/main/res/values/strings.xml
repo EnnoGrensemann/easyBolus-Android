@@ -327,4 +327,8 @@
     <string name="workout_strength">Strength</string>
     <string name="workout_hiking">Hiking</string>
     <string name="workout_generic">Workout</string>
+    <string name="settings_activity_chart_mode">Activity display in chart</string>
+    <string name="settings_activity_chart_integrated">Integrated</string>
+    <string name="settings_activity_chart_separate">Separate (below)</string>
+    <string name="chart_axis_steps">Steps</string>
 </resources>

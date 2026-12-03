@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.easybolus.R
 import de.easybolus.data.local.TrendArrow
+import de.easybolus.data.settings.ActivityChartMode
 import de.easybolus.data.settings.GlucoseUnit
 import de.easybolus.domain.GlucoseFormatter
 import de.easybolus.ui.HomeUiState
@@ -290,17 +291,45 @@ fun HomeScreen(
                     )
                 }
             } else {
-                GlucoseDualAxisChart(
-                    readings = uiState.chartReadings,
-                    entries = uiState.chartEntries,
-                    settings = uiState.settings,
-                    windowHours = uiState.chartWindowHours,
-                    activityBuckets = uiState.activityBuckets,
-                    workouts = uiState.workouts,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 4.dp, vertical = 4.dp)
-                )
+                val chartViewport = remember(uiState.chartWindowHours) {
+                    ChartViewportState(uiState.chartWindowHours)
+                }
+                val hasActivityData = uiState.settings.healthConnectEnabled &&
+                    (uiState.workouts.isNotEmpty() || uiState.activityBuckets.any { it.steps >= 300L })
+                val showSeparate = hasActivityData &&
+                    uiState.settings.activityChartMode == ActivityChartMode.SEPARATE
+
+                Column(modifier = Modifier.fillMaxSize()) {
+                    GlucoseDualAxisChart(
+                        readings = uiState.chartReadings,
+                        entries = uiState.chartEntries,
+                        settings = uiState.settings,
+                        windowHours = uiState.chartWindowHours,
+                        activityBuckets = uiState.activityBuckets,
+                        workouts = uiState.workouts,
+                        showActivityInside = !showSeparate,
+                        viewport = chartViewport,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 4.dp)
+                    )
+                    if (showSeparate) {
+                        androidx.compose.material3.HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            modifier = Modifier.padding(horizontal = 12.dp)
+                        )
+                        ActivityStripChart(
+                            activityBuckets = uiState.activityBuckets,
+                            workouts = uiState.workouts,
+                            viewport = chartViewport,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(88.dp)
+                                .padding(horizontal = 4.dp, vertical = 2.dp)
+                        )
+                    }
+                }
             }
         }
 

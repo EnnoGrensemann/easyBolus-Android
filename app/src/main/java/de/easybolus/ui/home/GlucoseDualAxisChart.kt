@@ -74,6 +74,13 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
 
+@androidx.compose.runtime.Stable
+class ChartViewportState(initialWindowHours: Int) {
+    var visibleHours by mutableFloatStateOf(initialWindowHours.toFloat())
+    var panBackMillis by mutableLongStateOf(0L)
+    var selectedTimeMillis by mutableStateOf<Long?>(null)
+}
+
 @Composable
 fun GlucoseDualAxisChart(
     readings: List<GlucoseReadingEntity>,
@@ -82,6 +89,8 @@ fun GlucoseDualAxisChart(
     windowHours: Int = 6,
     activityBuckets: List<ActivityBucket> = emptyList(),
     workouts: List<WorkoutMarker> = emptyList(),
+    showActivityInside: Boolean = true,
+    viewport: ChartViewportState = remember(windowHours) { ChartViewportState(windowHours) },
     modifier: Modifier = Modifier
 ) {
     val locale = Locale.getDefault()
@@ -90,9 +99,9 @@ fun GlucoseDualAxisChart(
     val dateTimeFormat = remember(locale) { SimpleDateFormat("dd.MM. HH:mm", locale) }
 
     val maxHistoryHours = 7f * 24f // 7x24h verschiebbar
-    var visibleHours by remember(windowHours) { mutableFloatStateOf(windowHours.toFloat()) }
-    var panBackMillis by remember { mutableLongStateOf(0L) }
-    var selectedTimeMillis by remember { mutableStateOf<Long?>(null) }
+    val visibleHours = viewport.visibleHours
+    val panBackMillis = viewport.panBackMillis
+    val selectedTimeMillis = viewport.selectedTimeMillis
 
     val unit = settings.glucoseUnit
     val unitLabel = GlucoseFormatter.unitLabel(unit)
@@ -117,33 +126,33 @@ fun GlucoseDualAxisChart(
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(Unit) {
+                .pointerInput(viewport) {
                     detectTransformGestures { _, pan, zoom, _ ->
                         // Maximal bis 24h herauszoombar, danach über 7 Tage (168h) verschiebbar
-                        val newHours = (visibleHours / zoom).coerceIn(1f, 24f)
-                        visibleHours = newHours
+                        val newHours = (viewport.visibleHours / zoom).coerceIn(1f, 24f)
+                        viewport.visibleHours = newHours
 
                         val maxPanMillis = ((maxHistoryHours - newHours).coerceAtLeast(0f) * 3600_000L).toLong()
                         if (pan.x != 0f && size.width > 0) {
                             val msPerPx = (newHours * 3600_000f) / size.width.toFloat()
                             val deltaMs = (pan.x * msPerPx).toLong()
-                            panBackMillis = (panBackMillis + deltaMs).coerceIn(0L, maxPanMillis)
+                            viewport.panBackMillis = (viewport.panBackMillis + deltaMs).coerceIn(0L, maxPanMillis)
                         } else {
-                            panBackMillis = panBackMillis.coerceIn(0L, maxPanMillis)
+                            viewport.panBackMillis = viewport.panBackMillis.coerceIn(0L, maxPanMillis)
                         }
                     }
                 }
-                .pointerInput(visibleHours, panBackMillis) {
+                .pointerInput(viewport) {
                     detectTapGestures { offset ->
                         val leftPadPx = 48.dp.toPx()
                         val rightPadPx = 42.dp.toPx()
                         val chartWPx = (size.width - leftPadPx - rightPadPx).coerceAtLeast(10f)
                         val relX = ((offset.x - leftPadPx) / chartWPx).coerceIn(0f, 1f)
                         val nowMs = System.currentTimeMillis()
-                        val endMs = nowMs - panBackMillis
-                        val spanMs = (visibleHours * 3600_000f).toLong().coerceAtLeast(3600_000L)
+                        val endMs = nowMs - viewport.panBackMillis
+                        val spanMs = (viewport.visibleHours * 3600_000f).toLong().coerceAtLeast(3600_000L)
                         val tappedMs = endMs - spanMs + (relX * spanMs).toLong()
-                        selectedTimeMillis = if (selectedTimeMillis != null && abs(selectedTimeMillis!! - tappedMs) < 10 * 60_000L) {
+                        viewport.selectedTimeMillis = if (viewport.selectedTimeMillis != null && abs(viewport.selectedTimeMillis!! - tappedMs) < 10 * 60_000L) {
                             null
                         } else {
                             tappedMs
@@ -231,71 +240,74 @@ fun GlucoseDualAxisChart(
                 size = Size(chartW, (bandBottom - bandTop).coerceAtLeast(0f))
             )
 
-            // 1b. Health Connect: Workouts als vertikale Zeitbänder & stündliche Aktivitätsbalken am unteren Rand
+            // 1b. Health Connect: Workouts als vertikale Zeitbänder & stündliche Aktivitätsbalken (nur wenn integriert)
             val activityColor = Color(0xFF00ACC1)
-            workouts.forEach { w ->
-                if (w.endMillis >= startTime && w.startMillis <= endTime) {
-                    val xStart = xForTime(w.startMillis.coerceAtLeast(startTime))
-                    val xEnd = xForTime(w.endMillis.coerceAtMost(endTime))
-                    val bandW = (xEnd - xStart).coerceAtLeast(4.dp.toPx())
-                    drawRect(
-                        color = activityColor.copy(alpha = 0.16f),
-                        topLeft = Offset(xStart, topPad),
-                        size = Size(bandW, chartH)
-                    )
-                    val labelPaint = android.graphics.Paint().apply {
+            if (showActivityInside) {
+                workouts.forEach { w ->
+                    if (w.endMillis >= startTime && w.startMillis <= endTime) {
+                        val xStart = xForTime(w.startMillis.coerceAtLeast(startTime))
+                        val xEnd = xForTime(w.endMillis.coerceAtMost(endTime))
+                        val bandW = (xEnd - xStart).coerceAtLeast(4.dp.toPx())
+                        drawRect(
+                            color = activityColor.copy(alpha = 0.16f),
+                            topLeft = Offset(xStart, topPad),
+                            size = Size(bandW, chartH)
+                        )
+                        val labelPaint = android.graphics.Paint().apply {
+                            color = activityColor.toArgb()
+                            textSize = 9.sp.toPx()
+                            isAntiAlias = true
+                            isFakeBoldText = true
+                        }
+                        drawContext.canvas.nativeCanvas.drawText(
+                            w.title.take(14),
+                            (xStart + 3.dp.toPx()).coerceAtMost(leftPad + chartW - 40.dp.toPx()),
+                            topPad + 12.dp.toPx(),
+                            labelPaint
+                        )
+                    }
+                }
+
+                val visibleBuckets = activityBuckets.filter {
+                    it.endMillis >= startTime && it.startMillis <= endTime && it.steps >= 300L
+                }
+                if (visibleBuckets.isNotEmpty()) {
+                    // Grundsätzlich höher (bis 36 % der Chart-Höhe), skaliert bei hohen Spitzen automatisch
+                    val maxBucketSteps = max(1500L, visibleBuckets.maxOf { it.steps }).toFloat()
+                    val maxBarH = chartH * 0.36f
+                    val stepLabelPaint = android.graphics.Paint().apply {
                         color = activityColor.toArgb()
-                        textSize = 9.sp.toPx()
+                        textSize = 8.5f.sp.toPx()
+                        textAlign = android.graphics.Paint.Align.CENTER
                         isAntiAlias = true
                         isFakeBoldText = true
                     }
-                    drawContext.canvas.nativeCanvas.drawText(
-                        w.title.take(14),
-                        (xStart + 3.dp.toPx()).coerceAtMost(leftPad + chartW - 40.dp.toPx()),
-                        topPad + 12.dp.toPx(),
-                        labelPaint
-                    )
-                }
-            }
-
-            val visibleBuckets = activityBuckets.filter {
-                it.endMillis >= startTime && it.startMillis <= endTime && it.steps >= 300L
-            }
-            if (visibleBuckets.isNotEmpty()) {
-                val maxBucketSteps = max(1500L, visibleBuckets.maxOf { it.steps }).toFloat()
-                val maxBarH = chartH * 0.16f
-                val stepLabelPaint = android.graphics.Paint().apply {
-                    color = activityColor.toArgb()
-                    textSize = 8.5f.sp.toPx()
-                    textAlign = android.graphics.Paint.Align.CENTER
-                    isAntiAlias = true
-                    isFakeBoldText = true
-                }
-                visibleBuckets.forEach { bucket ->
-                    val bStart = xForTime(bucket.startMillis.coerceAtLeast(startTime))
-                    val bEnd = xForTime(bucket.endMillis.coerceAtMost(endTime))
-                    val bWidth = (bEnd - bStart - 3.dp.toPx()).coerceAtLeast(4.dp.toPx())
-                    val barH = (bucket.steps / maxBucketSteps).coerceIn(0.12f, 1f) * maxBarH
-                    val barLeft = bStart + 1.5f.dp.toPx()
-                    val barTop = topPad + chartH - barH
-                    drawRoundRect(
-                        color = activityColor.copy(alpha = 0.42f),
-                        topLeft = Offset(barLeft, barTop),
-                        size = Size(bWidth, barH),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx(), 3.dp.toPx())
-                    )
-                    if (bucket.steps >= 500L && bWidth >= 14.dp.toPx()) {
-                        val stepText = if (bucket.steps >= 1000L) {
-                            String.format(locale, "%.1fk", bucket.steps / 1000.0)
-                        } else {
-                            bucket.steps.toString()
-                        }
-                        drawContext.canvas.nativeCanvas.drawText(
-                            stepText,
-                            barLeft + bWidth / 2f,
-                            (barTop - 3.dp.toPx()).coerceAtLeast(topPad + 10.dp.toPx()),
-                            stepLabelPaint
+                    visibleBuckets.forEach { bucket ->
+                        val bStart = xForTime(bucket.startMillis.coerceAtLeast(startTime))
+                        val bEnd = xForTime(bucket.endMillis.coerceAtMost(endTime))
+                        val bWidth = (bEnd - bStart - 3.dp.toPx()).coerceAtLeast(4.dp.toPx())
+                        val barH = (bucket.steps / maxBucketSteps).coerceIn(0.18f, 1f) * maxBarH
+                        val barLeft = bStart + 1.5f.dp.toPx()
+                        val barTop = topPad + chartH - barH
+                        drawRoundRect(
+                            color = activityColor.copy(alpha = 0.40f),
+                            topLeft = Offset(barLeft, barTop),
+                            size = Size(bWidth, barH),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx(), 3.dp.toPx())
                         )
+                        if (bucket.steps >= 500L && bWidth >= 14.dp.toPx()) {
+                            val stepText = if (bucket.steps >= 1000L) {
+                                String.format(locale, "%.1fk", bucket.steps / 1000.0)
+                            } else {
+                                bucket.steps.toString()
+                            }
+                            drawContext.canvas.nativeCanvas.drawText(
+                                stepText,
+                                barLeft + bWidth / 2f,
+                                (barTop - 3.dp.toPx()).coerceAtLeast(topPad + 10.dp.toPx()),
+                                stepLabelPaint
+                            )
+                        }
                     }
                 }
             }
@@ -619,7 +631,7 @@ fun GlucoseDualAxisChart(
                     Spacer(modifier = Modifier.width(4.dp))
                     Text("COB", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium)
                 }
-                if (workouts.isNotEmpty() || activityBuckets.isNotEmpty()) {
+                if (showActivityInside && (workouts.isNotEmpty() || activityBuckets.any { it.steps >= 300L })) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(Color(0xFF00ACC1)))
                         Spacer(modifier = Modifier.width(4.dp))
@@ -653,9 +665,9 @@ fun GlucoseDualAxisChart(
                     .align(Alignment.TopEnd)
                     .padding(end = 48.dp, top = 20.dp)
                     .clickable {
-                        visibleHours = windowHours.toFloat()
-                        panBackMillis = 0L
-                        selectedTimeMillis = null
+                        viewport.visibleHours = windowHours.toFloat()
+                        viewport.panBackMillis = 0L
+                        viewport.selectedTimeMillis = null
                     }
             ) {
                 Text(
@@ -697,7 +709,7 @@ fun GlucoseDualAxisChart(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = 20.dp)
-                    .clickable { selectedTimeMillis = null }
+                    .clickable { viewport.selectedTimeMillis = null }
             ) {
                 Text(
                     text = label,
@@ -710,6 +722,252 @@ fun GlucoseDualAxisChart(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                 )
             }
+        }
+    }
+}
+
+@Composable
+fun ActivityStripChart(
+    activityBuckets: List<ActivityBucket>,
+    workouts: List<WorkoutMarker>,
+    viewport: ChartViewportState,
+    modifier: Modifier = Modifier
+) {
+    val locale = Locale.getDefault()
+    val maxHistoryHours = 7f * 24f
+    val visibleHours = viewport.visibleHours
+    val panBackMillis = viewport.panBackMillis
+    val selectedTimeMillis = viewport.selectedTimeMillis
+
+    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val isDark = MaterialTheme.colorScheme.background.red < 0.2f
+    val verticalGridColor = if (isDark) Color(0xFF323338) else Color(0xFFE5E7EB)
+    val axisBorderColor = if (isDark) Color(0xFF45474F) else Color(0xFFCBD5E1)
+    val activityColor = Color(0xFF00ACC1)
+    val stepsAxisTitle = stringResource(R.string.chart_axis_steps)
+
+    Box(modifier = modifier) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(viewport) {
+                    detectTransformGestures { _, pan, zoom, _ ->
+                        val newHours = (viewport.visibleHours / zoom).coerceIn(1f, 24f)
+                        viewport.visibleHours = newHours
+
+                        val maxPanMillis = ((maxHistoryHours - newHours).coerceAtLeast(0f) * 3600_000L).toLong()
+                        if (pan.x != 0f && size.width > 0) {
+                            val msPerPx = (newHours * 3600_000f) / size.width.toFloat()
+                            val deltaMs = (pan.x * msPerPx).toLong()
+                            viewport.panBackMillis = (viewport.panBackMillis + deltaMs).coerceIn(0L, maxPanMillis)
+                        } else {
+                            viewport.panBackMillis = viewport.panBackMillis.coerceIn(0L, maxPanMillis)
+                        }
+                    }
+                }
+                .pointerInput(viewport) {
+                    detectTapGestures { offset ->
+                        val leftPadPx = 48.dp.toPx()
+                        val rightPadPx = 42.dp.toPx()
+                        val chartWPx = (size.width - leftPadPx - rightPadPx).coerceAtLeast(10f)
+                        val relX = ((offset.x - leftPadPx) / chartWPx).coerceIn(0f, 1f)
+                        val nowMs = System.currentTimeMillis()
+                        val endMs = nowMs - viewport.panBackMillis
+                        val spanMs = (viewport.visibleHours * 3600_000f).toLong().coerceAtLeast(3600_000L)
+                        val tappedMs = endMs - spanMs + (relX * spanMs).toLong()
+                        viewport.selectedTimeMillis = if (viewport.selectedTimeMillis != null && abs(viewport.selectedTimeMillis!! - tappedMs) < 10 * 60_000L) {
+                            null
+                        } else {
+                            tappedMs
+                        }
+                    }
+                }
+        ) {
+            val leftPad = 48.dp.toPx()
+            val rightPad = 42.dp.toPx()
+            val topPad = 10.dp.toPx()
+            val bottomPad = 10.dp.toPx()
+
+            val chartW = (size.width - leftPad - rightPad).coerceAtLeast(10f)
+            val chartH = (size.height - topPad - bottomPad).coerceAtLeast(10f)
+
+            val now = System.currentTimeMillis()
+            val endTime = now - panBackMillis
+            val timeSpanMillis = (visibleHours * 3600_000f).toLong().coerceAtLeast(3600_000L)
+            val startTime = endTime - timeSpanMillis
+            val timeSpan = (endTime - startTime).coerceAtLeast(1L).toFloat()
+
+            fun xForTime(t: Long): Float =
+                leftPad + ((t - startTime).toFloat() / timeSpan) * chartW
+
+            // Vertikale Stunden-Linien synchron zum Hauptchart
+            val stepHours = when {
+                visibleHours <= 4f -> 1
+                visibleHours <= 10f -> 1
+                visibleHours <= 18f -> 2
+                else -> 4
+            }
+            val cal = Calendar.getInstance().apply {
+                timeInMillis = startTime
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+                add(Calendar.HOUR_OF_DAY, 1)
+            }
+            while (cal.timeInMillis < endTime) {
+                val h = cal.get(Calendar.HOUR_OF_DAY)
+                if (h % stepHours == 0) {
+                    val x = xForTime(cal.timeInMillis)
+                    if (x in leftPad..(leftPad + chartW)) {
+                        drawLine(
+                            color = verticalGridColor,
+                            start = Offset(x, topPad),
+                            end = Offset(x, topPad + chartH),
+                            strokeWidth = 1.dp.toPx()
+                        )
+                    }
+                }
+                cal.add(Calendar.HOUR_OF_DAY, 1)
+            }
+
+            // Workouts als vertikale Zeitbänder
+            workouts.forEach { w ->
+                if (w.endMillis >= startTime && w.startMillis <= endTime) {
+                    val xStart = xForTime(w.startMillis.coerceAtLeast(startTime))
+                    val xEnd = xForTime(w.endMillis.coerceAtMost(endTime))
+                    val bandW = (xEnd - xStart).coerceAtLeast(4.dp.toPx())
+                    drawRect(
+                        color = activityColor.copy(alpha = 0.22f),
+                        topLeft = Offset(xStart, topPad),
+                        size = Size(bandW, chartH)
+                    )
+                    val labelPaint = android.graphics.Paint().apply {
+                        color = activityColor.toArgb()
+                        textSize = 9.sp.toPx()
+                        isAntiAlias = true
+                        isFakeBoldText = true
+                    }
+                    drawContext.canvas.nativeCanvas.drawText(
+                        w.title.take(14),
+                        (xStart + 3.dp.toPx()).coerceAtMost(leftPad + chartW - 40.dp.toPx()),
+                        topPad + 11.dp.toPx(),
+                        labelPaint
+                    )
+                }
+            }
+
+            // Stündliche Schritt-Balken (>= 300 Schritte) + Y-Skala
+            val visibleBuckets = activityBuckets.filter {
+                it.endMillis >= startTime && it.startMillis <= endTime && it.steps >= 300L
+            }
+            val maxScaleSteps = max(1500L, visibleBuckets.maxOfOrNull { it.steps } ?: 0L)
+            val roundedScaleSteps = ((maxScaleSteps + 499L) / 500L) * 500L
+            val stepLabelPaint = android.graphics.Paint().apply {
+                color = activityColor.toArgb()
+                textSize = 8.5f.sp.toPx()
+                textAlign = android.graphics.Paint.Align.CENTER
+                isAntiAlias = true
+                isFakeBoldText = true
+            }
+
+            visibleBuckets.forEach { bucket ->
+                val bStart = xForTime(bucket.startMillis.coerceAtLeast(startTime))
+                val bEnd = xForTime(bucket.endMillis.coerceAtMost(endTime))
+                val bWidth = (bEnd - bStart - 3.dp.toPx()).coerceAtLeast(4.dp.toPx())
+                val barH = (bucket.steps / roundedScaleSteps.toFloat()).coerceIn(0.12f, 1f) * (chartH - 12.dp.toPx())
+                val barLeft = bStart + 1.5f.dp.toPx()
+                val barTop = topPad + chartH - barH
+                drawRoundRect(
+                    color = activityColor.copy(alpha = 0.48f),
+                    topLeft = Offset(barLeft, barTop),
+                    size = Size(bWidth, barH),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                )
+                if (bucket.steps >= 500L && bWidth >= 14.dp.toPx()) {
+                    val stepText = if (bucket.steps >= 1000L) {
+                        String.format(locale, "%.1fk", bucket.steps / 1000.0)
+                    } else {
+                        bucket.steps.toString()
+                    }
+                    drawContext.canvas.nativeCanvas.drawText(
+                        stepText,
+                        barLeft + bWidth / 2f,
+                        (barTop - 2.dp.toPx()).coerceAtLeast(topPad + 9.dp.toPx()),
+                        stepLabelPaint
+                    )
+                }
+            }
+
+            // Crosshair-Linie synchron
+            selectedTimeMillis?.let { selMs ->
+                if (selMs in startTime..endTime) {
+                    val cx = xForTime(selMs)
+                    drawLine(
+                        color = labelColor.copy(alpha = 0.6f),
+                        start = Offset(cx, topPad),
+                        end = Offset(cx, topPad + chartH),
+                        strokeWidth = 1.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
+                    )
+                }
+            }
+
+            // Skala links & rechts (0 .. max)
+            val axisPaintLeft = android.graphics.Paint().apply {
+                color = labelColor.toArgb()
+                textSize = 9.5f.sp.toPx()
+                textAlign = android.graphics.Paint.Align.RIGHT
+                isAntiAlias = true
+            }
+            val axisPaintRight = android.graphics.Paint().apply {
+                color = activityColor.toArgb()
+                textSize = 9.5f.sp.toPx()
+                textAlign = android.graphics.Paint.Align.LEFT
+                isAntiAlias = true
+            }
+            val maxStr = if (roundedScaleSteps >= 1000L) {
+                String.format(locale, "%.1fk", roundedScaleSteps / 1000.0)
+            } else {
+                roundedScaleSteps.toString()
+            }
+            drawContext.canvas.nativeCanvas.drawText(
+                stepsAxisTitle,
+                leftPad - 6.dp.toPx(),
+                topPad + chartH / 2f + 3.dp.toPx(),
+                axisPaintLeft
+            )
+            drawContext.canvas.nativeCanvas.drawText(
+                maxStr,
+                leftPad + chartW + 6.dp.toPx(),
+                topPad + 9.dp.toPx(),
+                axisPaintRight
+            )
+            drawContext.canvas.nativeCanvas.drawText(
+                "0",
+                leftPad + chartW + 6.dp.toPx(),
+                topPad + chartH,
+                axisPaintRight
+            )
+
+            // Rahmenlinien
+            drawLine(
+                color = axisBorderColor,
+                start = Offset(leftPad, topPad),
+                end = Offset(leftPad, topPad + chartH),
+                strokeWidth = 1.dp.toPx()
+            )
+            drawLine(
+                color = axisBorderColor,
+                start = Offset(leftPad, topPad + chartH),
+                end = Offset(leftPad + chartW, topPad + chartH),
+                strokeWidth = 1.dp.toPx()
+            )
+            drawLine(
+                color = axisBorderColor,
+                start = Offset(leftPad + chartW, topPad),
+                end = Offset(leftPad + chartW, topPad + chartH),
+                strokeWidth = 1.dp.toPx()
+            )
         }
     }
 }

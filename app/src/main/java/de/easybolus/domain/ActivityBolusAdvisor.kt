@@ -57,4 +57,72 @@ object ActivityBolusAdvisor {
             ActivityLevel.INTENSE -> intensePercent.coerceIn(0, 60)
         }
     }
+
+    private const val MAX_GRANULAR_INTERVAL_MS = 2L * 3600_000L
+    private const val HOUR_MS = 3600_000L
+
+    data class StepInterval(
+        val startMillis: Long,
+        val endMillis: Long,
+        val count: Long,
+        val sourcePackage: String = ""
+    )
+
+    /**
+     * Aggregiert nur granulare Schritt-Intervalle (<= 2 Std.) in lokale Stunden-Buckets,
+     * damit 24h-Tageszusammenfassungen nicht gleichmäßig auf die Nacht verteilt werden.
+     * Bei mehreren Quellen pro Stunde wird das Maximum genommen (kein Doppelzählen).
+     */
+    fun bucketHourlySteps(intervals: List<StepInterval>): List<ActivityBucket> {
+        val granular = intervals.filter {
+            it.count > 0L && (it.endMillis - it.startMillis) in 1L..MAX_GRANULAR_INTERVAL_MS
+        }
+        if (granular.isEmpty()) return emptyList()
+
+        val perSourceHour = mutableMapOf<String, MutableMap<Long, Double>>()
+        for (item in granular) {
+            val totalDuration = (item.endMillis - item.startMillis).toDouble()
+            val hourMap = perSourceHour.getOrPut(item.sourcePackage) { mutableMapOf() }
+            var hourStart = (item.startMillis / HOUR_MS) * HOUR_MS
+            while (hourStart < item.endMillis) {
+                val hourEnd = hourStart + HOUR_MS
+                val overlapStart = maxOf(item.startMillis, hourStart)
+                val overlapEnd = minOf(item.endMillis, hourEnd)
+                if (overlapEnd > overlapStart) {
+                    val fraction = (overlapEnd - overlapStart) / totalDuration
+                    hourMap[hourStart] = (hourMap[hourStart] ?: 0.0) + item.count * fraction
+                }
+                hourStart = hourEnd
+            }
+        }
+
+        val allHours = perSourceHour.values.flatMap { it.keys }.toSortedSet()
+        return allHours.mapNotNull { hourStart ->
+            val maxSteps = perSourceHour.values.maxOfOrNull { it[hourStart] ?: 0.0 }?.toLong() ?: 0L
+            if (maxSteps <= 0L) null
+            else ActivityBucket(
+                startMillis = hourStart,
+                endMillis = hourStart + HOUR_MS,
+                steps = maxSteps,
+                activeKcal = 0.0
+            )
+        }
+    }
+
+    fun stepsInWindow(intervals: List<StepInterval>, fromMillis: Long, toMillis: Long): Long {
+        val granular = intervals.filter {
+            it.count > 0L && (it.endMillis - it.startMillis) in 1L..MAX_GRANULAR_INTERVAL_MS
+        }
+        if (granular.isEmpty()) return 0L
+        val perSource = mutableMapOf<String, Double>()
+        for (item in granular) {
+            val overlapStart = maxOf(item.startMillis, fromMillis)
+            val overlapEnd = minOf(item.endMillis, toMillis)
+            if (overlapEnd > overlapStart) {
+                val fraction = (overlapEnd - overlapStart).toDouble() / (item.endMillis - item.startMillis)
+                perSource[item.sourcePackage] = (perSource[item.sourcePackage] ?: 0.0) + item.count * fraction
+            }
+        }
+        return perSource.values.maxOfOrNull { it }?.toLong() ?: 0L
+    }
 }

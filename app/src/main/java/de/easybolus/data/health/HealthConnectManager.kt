@@ -78,33 +78,25 @@ object HealthConnectManager {
         val start90m = nowInstant.minus(Duration.ofMinutes(90))
         val start3h = nowInstant.minus(Duration.ofHours(3))
 
-        // 1. Stündliche Aggregation für den 7-Tage-Graphen
-        val buckets = runCatching {
-            val response = client.aggregateGroupByDuration(
-                AggregateGroupByDurationRequest(
-                    metrics = setOf(
-                        StepsRecord.COUNT_TOTAL,
-                        ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL
-                    ),
-                    timeRangeFilter = TimeRangeFilter.between(start7d, nowInstant),
-                    timeRangeSlicer = Duration.ofHours(1)
+        // 1. Granulare Schritte der letzten 7 Tage lesen (verhindert gleichmäßige 24h-Verteilung über die Nacht)
+        val stepIntervals = runCatching {
+            val response = client.readRecords(
+                ReadRecordsRequest(
+                    recordType = StepsRecord::class,
+                    timeRangeFilter = TimeRangeFilter.between(start7d, nowInstant)
                 )
             )
-            response.mapNotNull { group ->
-                val steps = group.result[StepsRecord.COUNT_TOTAL] ?: 0L
-                val kcal = group.result[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories ?: 0.0
-                if (steps <= 0L && kcal <= 0.0) {
-                    null
-                } else {
-                    ActivityBucket(
-                        startMillis = group.startTime.toEpochMilli(),
-                        endMillis = group.endTime.toEpochMilli(),
-                        steps = steps,
-                        activeKcal = kcal
-                    )
-                }
+            response.records.map { record ->
+                ActivityBolusAdvisor.StepInterval(
+                    startMillis = record.startTime.toEpochMilli(),
+                    endMillis = record.endTime.toEpochMilli(),
+                    count = record.count,
+                    sourcePackage = record.metadata.dataOrigin.packageName
+                )
             }
         }.getOrDefault(emptyList())
+
+        val buckets = ActivityBolusAdvisor.bucketHourlySteps(stepIntervals)
 
         // 2. Workouts der letzten 7 Tage
         val workouts = runCatching {
@@ -130,16 +122,17 @@ object HealthConnectManager {
         val recentAgg = runCatching {
             client.aggregate(
                 AggregateRequest(
-                    metrics = setOf(
-                        StepsRecord.COUNT_TOTAL,
-                        ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL
-                    ),
+                    metrics = setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL),
                     timeRangeFilter = TimeRangeFilter.between(start90m, nowInstant)
                 )
             )
         }.getOrNull()
 
-        val steps90m = recentAgg?.get(StepsRecord.COUNT_TOTAL) ?: 0L
+        val steps90m = ActivityBolusAdvisor.stepsInWindow(
+            intervals = stepIntervals,
+            fromMillis = start90m.toEpochMilli(),
+            toMillis = nowMillis
+        )
         val kcal90m = recentAgg?.get(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)?.inKilocalories ?: 0.0
         val recentWorkout = workouts.lastOrNull { it.endMillis >= start3h.toEpochMilli() }
 
