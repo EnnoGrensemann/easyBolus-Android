@@ -60,12 +60,12 @@ fun defaultBasalReminderSchedule(): Map<Int, BasalDaySchedule> =
 
 data class UserSettings(
     val carbRatio: Double = 10.0,           // intern immer g Kohlenhydrate pro 1 IE
-    val carbFactorMode: CarbFactorMode = CarbFactorMode.GRAMS_PER_IE,
+    val carbFactorMode: CarbFactorMode = CarbFactorMode.IE_PER_10G,
     val useHourlyCarbRatio: Boolean = false,
     val hourlyCarbRatios: List<Double> = List(24) { 10.0 },
     val isf: Double = 40.0,                 // intern immer mg/dl Senkung pro 1 IE
     val targetBg: Int = 100,                // intern immer mg/dl
-    val targetRangeMin: Int = 80,           // intern immer mg/dl
+    val targetRangeMin: Int = 70,           // intern immer mg/dl
     val targetRangeMax: Int = 180,          // intern immer mg/dl
     val diaHours: Double = 4.0,             // Insulin-Wirkdauer in Stunden
     val insulinType: InsulinType = InsulinType.RAPID,
@@ -77,7 +77,7 @@ data class UserSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val glucoseUnit: GlucoseUnit = GlucoseUnit.MG_DL,
     val jugglucoEnabled: Boolean = true,
-    val persistentNotificationEnabled: Boolean = false,
+    val persistentNotificationEnabled: Boolean = true,
     val correctionAlertEnabled: Boolean = false,
     val correctionAlertMinUnits: Double = 1.5,
     val correctionAlertWaitMinutes: Int = 20,
@@ -86,7 +86,7 @@ data class UserSettings(
     val healthConnectEnabled: Boolean = false,
     val activityLightReductionPercent: Int = 15,
     val activityIntenseReductionPercent: Int = 30,
-    val activityChartMode: ActivityChartMode = ActivityChartMode.INTEGRATED
+    val activityChartMode: ActivityChartMode = ActivityChartMode.SEPARATE
 ) {
     fun carbRatioForHour(hour: Int): Double {
         if (!useHourlyCarbRatio || hourlyCarbRatios.size != 24) return carbRatio
@@ -156,7 +156,7 @@ class SettingsRepository(private val context: Context) {
         val baseCarbRatio = prefs[Keys.CARB_RATIO] ?: 10.0
         val parsedFactorMode = prefs[Keys.CARB_FACTOR_MODE]
             ?.let { raw -> CarbFactorMode.entries.firstOrNull { it.name == raw } }
-            ?: CarbFactorMode.GRAMS_PER_IE
+            ?: CarbFactorMode.IE_PER_10G
         val parsedHourly = prefs[Keys.HOURLY_CARB_RATIOS]
             ?.split(",")
             ?.mapNotNull { it.trim().toDoubleOrNull()?.coerceAtLeast(0.5) }
@@ -179,7 +179,7 @@ class SettingsRepository(private val context: Context) {
             hourlyCarbRatios = parsedHourly,
             isf = prefs[Keys.ISF] ?: 40.0,
             targetBg = prefs[Keys.TARGET_BG] ?: 100,
-            targetRangeMin = prefs[Keys.TARGET_RANGE_MIN] ?: 80,
+            targetRangeMin = prefs[Keys.TARGET_RANGE_MIN] ?: 70,
             targetRangeMax = prefs[Keys.TARGET_RANGE_MAX] ?: 180,
             diaHours = prefs[Keys.DIA_HOURS] ?: 4.0,
             insulinType = parsedInsulinType,
@@ -191,7 +191,7 @@ class SettingsRepository(private val context: Context) {
             themeMode = parsedThemeMode,
             glucoseUnit = parsedUnit,
             jugglucoEnabled = prefs[Keys.JUGGLUCO_ENABLED] ?: true,
-            persistentNotificationEnabled = prefs[Keys.PERSISTENT_NOTIFICATION] ?: false,
+            persistentNotificationEnabled = prefs[Keys.PERSISTENT_NOTIFICATION] ?: true,
             correctionAlertEnabled = prefs[Keys.CORRECTION_ALERT_ENABLED] ?: false,
             correctionAlertMinUnits = prefs[Keys.CORRECTION_ALERT_MIN_UNITS] ?: 1.5,
             correctionAlertWaitMinutes = prefs[Keys.CORRECTION_ALERT_WAIT_MINUTES] ?: 20,
@@ -202,7 +202,7 @@ class SettingsRepository(private val context: Context) {
             activityIntenseReductionPercent = (prefs[Keys.ACTIVITY_INTENSE_REDUCTION_PERCENT] ?: 30).coerceIn(10, 60),
             activityChartMode = prefs[Keys.ACTIVITY_CHART_MODE]
                 ?.let { raw -> ActivityChartMode.entries.firstOrNull { it.name == raw } }
-                ?: ActivityChartMode.INTEGRATED
+                ?: ActivityChartMode.SEPARATE
         )
     }
 
