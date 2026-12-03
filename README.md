@@ -22,11 +22,15 @@ Eine moderne, schlanke Android-App (Jetpack Compose / Material 3) zur schnellen 
 
 | Dashboard (Hell) | Dashboard (Dunkel) | Tagebuch |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/dashboard-light-v1.1.2.png" width="240" alt="Dashboard im hellen Design" /> | <img src="docs/screenshots/dashboard-dark-v1.1.2.png" width="240" alt="Dashboard im dunklen Design" /> | <img src="docs/screenshots/diary-v1.1.2.png" width="240" alt="Tagebuch mit gruppierten Einträgen" /> |
+| <img src="docs/screenshots/dashboard-light-v1.5.6.png" width="240" alt="Dashboard im hellen Design mit Aktivitäts-Chart" /> | <img src="docs/screenshots/dashboard-dark-v1.5.6.png" width="240" alt="Dashboard im dunklen Design mit Aktivitäts-Chart" /> | <img src="docs/screenshots/diary-v1.5.6.png" width="240" alt="Tagebuch mit gruppierten Einträgen und KH-Symbolen" /> |
 
-| Berichte (Hell) | Berichte (Dunkel) | Bolus-Rechner |
+| Bolus-Rechner | Schnell-Eintrag | Berichte (Übersicht & TIR) |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/reports-light.png" width="240" alt="Berichte mit Zeit im Zielbereich und AGP im hellen Design" /> | <img src="docs/screenshots/reports-dark.png" width="240" alt="Berichte mit Zeit im Zielbereich und AGP im dunklen Design" /> | <img src="docs/screenshots/bolus-calculator.png" width="240" alt="Bolus-Rechner mit IOB und COB" /> |
+| <img src="docs/screenshots/bolus-calculator.png" width="240" alt="Bolus-Rechner mit KH-Geschwindigkeit und Aktivität" /> | <img src="docs/screenshots/quick-entry.png" width="240" alt="Schnell-Eintrag mit KH-Geschwindigkeit" /> | <img src="docs/screenshots/reports-light.png" width="240" alt="Berichte mit Übersicht und Zeit im Zielbereich" /> |
+
+| Berichte (AGP & Tagesberichte) | Berichte (Details & Profile) | Berichte (Dunkel) |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/reports-agp.png" width="240" alt="Berichte mit AGP und Tagesberichten" /> | <img src="docs/screenshots/reports-details.png" width="240" alt="Berichte mit Tageszeit-Statistik und Hypo-Ereignissen" /> | <img src="docs/screenshots/reports-dark.png" width="240" alt="Berichte im dunklen Design" /> |
 
 | Benachrichtigung (Hell) | Benachrichtigung (Dunkel) |
 | :---: | :---: |
