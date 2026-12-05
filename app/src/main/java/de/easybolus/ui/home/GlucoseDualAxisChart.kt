@@ -122,10 +122,128 @@ fun GlucoseDualAxisChart(
     val targetBandColor = if (isDark) TargetBandGreenDark else TargetBandGreen
     val targetLineColor = if (isDark) Color(0xFFE0F2FE).copy(alpha = 0.88f) else Color(0xFF0F4C5C).copy(alpha = 0.82f)
 
-    Box(modifier = modifier) {
+    val isPanned = panBackMillis > 15 * 60_000L
+    val isModified = abs(visibleHours - windowHours.toFloat()) > 0.15f || panBackMillis > 60_000L
+
+    Column(modifier = modifier) {
+        // Kompakte Kopfzeile ÜBER dem Chart -> verdeckt niemals Kurven, Workouts oder Bolus-Labels
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 2.dp)
+        ) {
+            if (selectedTimeMillis == null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.CenterStart),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(IobCurveBlue))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("IOB", fontSize = 10.sp, color = labelColor, fontWeight = FontWeight.Medium)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(CobCurveOlive))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("COB", fontSize = 10.sp, color = labelColor, fontWeight = FontWeight.Medium)
+                        }
+                        if (workouts.isNotEmpty() || (showActivityInside && activityBuckets.any { it.steps >= 300L })) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(Color(0xFF00ACC1)))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = stringResource(R.string.bolus_activity_label),
+                                    fontSize = 10.sp,
+                                    color = labelColor,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                        if (isPanned) {
+                            val centerMs = System.currentTimeMillis() - panBackMillis - (visibleHours * 1800_000f).toLong()
+                            Text(
+                                text = dateFormat.format(Date(centerMs)),
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+
+                    if (isModified) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.clickable {
+                                viewport.visibleHours = windowHours.toFloat()
+                                viewport.panBackMillis = 0L
+                                viewport.selectedTimeMillis = null
+                            }
+                        ) {
+                            Text(
+                                text = resetLabel,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+            } else {
+                val selMs = selectedTimeMillis
+                val nearest = readings.minByOrNull { abs(it.timestampMillis - selMs) }
+                    ?.takeIf { abs(it.timestampMillis - selMs) <= 20 * 60_000L }
+                val displayMs = nearest?.timestampMillis ?: selMs
+                val iobAtTime = IobCobCalculator.calculateExponentialIob(
+                    entries = entries,
+                    atTimeMillis = displayMs,
+                    diaHours = settings.diaHours,
+                    peakMinutes = settings.insulinType.peakMinutes
+                )
+                val workoutAtTime = workouts.firstOrNull { displayMs in it.startMillis..it.endMillis }
+                val bucketAtTime = activityBuckets.firstOrNull { displayMs in it.startMillis..it.endMillis && it.steps > 0L }
+                val activityPart = when {
+                    workoutAtTime != null -> " · ${workoutAtTime.title}"
+                    bucketAtTime != null -> " · ${bucketAtTime.steps} Schr."
+                    else -> ""
+                }
+                val bgPart = nearest?.let { "${GlucoseFormatter.formatValue(it.mgDl, unit, locale)} $unitLabel · " } ?: ""
+                val timeStr = if (isPanned) dateTimeFormat.format(Date(displayMs)) else timeFormat.format(Date(displayMs))
+                val label = "$timeStr · ${bgPart}IOB ${String.format(locale, "%.1f %s", iobAtTime, ieUnit)}$activityPart"
+
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .clickable { viewport.selectedTimeMillis = null }
+                ) {
+                    Text(
+                        text = label,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        style = TextStyle(
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
+                    )
+                }
+            }
+        }
+
         Canvas(
             modifier = Modifier
-                .fillMaxSize()
+                .weight(1f)
+                .fillMaxWidth()
                 .pointerInput(viewport) {
                     detectTransformGestures { _, pan, zoom, _ ->
                         // Maximal bis 24h herauszoombar, danach über 7 Tage (168h) verschiebbar
@@ -162,8 +280,8 @@ fun GlucoseDualAxisChart(
         ) {
             val leftPad = 48.dp.toPx()
             val rightPad = 42.dp.toPx()
-            val topPad = 16.dp.toPx()
-            val bottomPad = 28.dp.toPx()
+            val topPad = 10.dp.toPx()
+            val bottomPad = 26.dp.toPx()
 
             val chartW = (size.width - leftPad - rightPad).coerceAtLeast(10f)
             val chartH = (size.height - topPad - bottomPad).coerceAtLeast(10f)
@@ -605,123 +723,6 @@ fun GlucoseDualAxisChart(
                 end = Offset(leftPad + chartW, topPad + chartH),
                 strokeWidth = 1.dp.toPx()
             )
-        }
-
-        // Kompakte IOB / COB Legende oben links (+ Datumsanzeige wenn in den letzten 7 Tagen zurückgescrollt)
-        val isPanned = panBackMillis > 15 * 60_000L
-        Surface(
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(start = 54.dp, top = 20.dp)
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(IobCurveBlue))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("IOB", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(CobCurveOlive))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("COB", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium)
-                }
-                if (workouts.isNotEmpty() || (showActivityInside && activityBuckets.any { it.steps >= 300L })) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(Color(0xFF00ACC1)))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = stringResource(R.string.bolus_activity_label),
-                            fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
-                if (isPanned) {
-                    val centerMs = System.currentTimeMillis() - panBackMillis - (visibleHours * 1800_000f).toLong()
-                    Text(
-                        text = dateFormat.format(Date(centerMs)),
-                        fontSize = 10.sp,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-        }
-
-        // "Jetzt"-Reset-Chip oben rechts, wenn gezoomt oder gescrollt wurde
-        val isModified = abs(visibleHours - windowHours.toFloat()) > 0.15f || panBackMillis > 60_000L
-        if (isModified) {
-            Surface(
-                color = MaterialTheme.colorScheme.primaryContainer,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(end = 48.dp, top = 20.dp)
-                    .clickable {
-                        viewport.visibleHours = windowHours.toFloat()
-                        viewport.panBackMillis = 0L
-                        viewport.selectedTimeMillis = null
-                    }
-            ) {
-                Text(
-                    text = resetLabel,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                )
-            }
-        }
-
-        // Crosshair-Tooltip oben mittig
-        selectedTimeMillis?.let { selMs ->
-            val nearest = readings.minByOrNull { abs(it.timestampMillis - selMs) }
-                ?.takeIf { abs(it.timestampMillis - selMs) <= 20 * 60_000L }
-            val displayMs = nearest?.timestampMillis ?: selMs
-            val iobAtTime = IobCobCalculator.calculateExponentialIob(
-                entries = entries,
-                atTimeMillis = displayMs,
-                diaHours = settings.diaHours,
-                peakMinutes = settings.insulinType.peakMinutes
-            )
-            val workoutAtTime = workouts.firstOrNull { displayMs in it.startMillis..it.endMillis }
-            val bucketAtTime = activityBuckets.firstOrNull { displayMs in it.startMillis..it.endMillis && it.steps > 0L }
-            val activityPart = when {
-                workoutAtTime != null -> " · ${workoutAtTime.title}"
-                bucketAtTime != null -> " · ${bucketAtTime.steps} Schr."
-                else -> ""
-            }
-            val bgPart = nearest?.let { "${GlucoseFormatter.formatValue(it.mgDl, unit, locale)} $unitLabel · " } ?: ""
-            val timeStr = if (isPanned) dateTimeFormat.format(Date(displayMs)) else timeFormat.format(Date(displayMs))
-            val label = "$timeStr · ${bgPart}IOB ${String.format(locale, "%.1f %s", iobAtTime, ieUnit)}$activityPart"
-
-            Surface(
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
-                shadowElevation = 2.dp,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 20.dp)
-                    .clickable { viewport.selectedTimeMillis = null }
-            ) {
-                Text(
-                    text = label,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    style = TextStyle(
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                )
-            }
         }
     }
 }
