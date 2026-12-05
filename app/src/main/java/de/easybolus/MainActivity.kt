@@ -83,6 +83,7 @@ private fun EasyBolusRoot(
     val diaryEntries by viewModel.allDiaryEntries.collectAsState()
     val reportReadings by viewModel.reportReadings90d.collectAsState()
     val settings by viewModel.settingsFlow.collectAsState()
+    val pendingSplits by viewModel.pendingSplits.collectAsState()
 
     var currentScreen by remember { mutableStateOf(AppScreen.HOME) }
     var showBolusSheet by remember { mutableStateOf(false) }
@@ -221,6 +222,9 @@ private fun EasyBolusRoot(
                 AppScreen.DIARY -> DiaryScreen(
                     entries = diaryEntries,
                     glucoseUnit = settings.glucoseUnit,
+                    pendingSplits = pendingSplits,
+                    onOpenPendingSplit = { activePendingSplit = it },
+                    onDismissPendingSplit = { viewModel.dismissPendingSplit(it.id) },
                     onExportCsv = { CsvExporter.shareCsv(context, diaryEntries) },
                     onUpdateEntry = { viewModel.updateDiaryEntry(it) },
                     onDeleteEntry = { viewModel.deleteDiaryEntry(it) },

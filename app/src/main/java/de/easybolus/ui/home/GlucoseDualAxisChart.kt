@@ -240,34 +240,34 @@ fun GlucoseDualAxisChart(
                 size = Size(chartW, (bandBottom - bandTop).coerceAtLeast(0f))
             )
 
-            // 1b. Health Connect: Workouts als vertikale Zeitbänder & stündliche Aktivitätsbalken (nur wenn integriert)
+            // 1b. Health Connect: Workouts immer als vertikale Zeitbänder im großen Chart; Schritt-Balken nur wenn integriert
             val activityColor = Color(0xFF00ACC1)
-            if (showActivityInside) {
-                workouts.forEach { w ->
-                    if (w.endMillis >= startTime && w.startMillis <= endTime) {
-                        val xStart = xForTime(w.startMillis.coerceAtLeast(startTime))
-                        val xEnd = xForTime(w.endMillis.coerceAtMost(endTime))
-                        val bandW = (xEnd - xStart).coerceAtLeast(4.dp.toPx())
-                        drawRect(
-                            color = activityColor.copy(alpha = 0.16f),
-                            topLeft = Offset(xStart, topPad),
-                            size = Size(bandW, chartH)
-                        )
-                        val labelPaint = android.graphics.Paint().apply {
-                            color = activityColor.toArgb()
-                            textSize = 9.sp.toPx()
-                            isAntiAlias = true
-                            isFakeBoldText = true
-                        }
-                        drawContext.canvas.nativeCanvas.drawText(
-                            w.title.take(14),
-                            (xStart + 3.dp.toPx()).coerceAtMost(leftPad + chartW - 40.dp.toPx()),
-                            topPad + 12.dp.toPx(),
-                            labelPaint
-                        )
+            workouts.forEach { w ->
+                if (w.endMillis >= startTime && w.startMillis <= endTime) {
+                    val xStart = xForTime(w.startMillis.coerceAtLeast(startTime))
+                    val xEnd = xForTime(w.endMillis.coerceAtMost(endTime))
+                    val bandW = (xEnd - xStart).coerceAtLeast(4.dp.toPx())
+                    drawRect(
+                        color = activityColor.copy(alpha = 0.16f),
+                        topLeft = Offset(xStart, topPad),
+                        size = Size(bandW, chartH)
+                    )
+                    val labelPaint = android.graphics.Paint().apply {
+                        color = activityColor.toArgb()
+                        textSize = 9.sp.toPx()
+                        isAntiAlias = true
+                        isFakeBoldText = true
                     }
+                    drawContext.canvas.nativeCanvas.drawText(
+                        w.title.take(14),
+                        (xStart + 3.dp.toPx()).coerceAtMost(leftPad + chartW - 40.dp.toPx()),
+                        topPad + 12.dp.toPx(),
+                        labelPaint
+                    )
                 }
+            }
 
+            if (showActivityInside) {
                 val visibleBuckets = activityBuckets.filter {
                     it.endMillis >= startTime && it.startMillis <= endTime && it.steps >= 300L
                 }
@@ -631,7 +631,7 @@ fun GlucoseDualAxisChart(
                     Spacer(modifier = Modifier.width(4.dp))
                     Text("COB", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium)
                 }
-                if (showActivityInside && (workouts.isNotEmpty() || activityBuckets.any { it.steps >= 300L })) {
+                if (workouts.isNotEmpty() || (showActivityInside && activityBuckets.any { it.steps >= 300L })) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(Color(0xFF00ACC1)))
                         Spacer(modifier = Modifier.width(4.dp))

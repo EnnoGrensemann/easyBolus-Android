@@ -94,6 +94,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val reportReadings90d: StateFlow<List<GlucoseReadingEntity>> = dao.observeGlucoseSince(sinceMillis)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val pendingSplits: StateFlow<List<de.easybolus.notification.PendingSplitBolus>> =
+        de.easybolus.notification.PendingSplitStore.changes
+            .map { de.easybolus.notification.PendingSplitStore.loadAll(application) }
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(5000),
+                de.easybolus.notification.PendingSplitStore.loadAll(application)
+            )
+
     init {
         viewModelScope.launch {
             settingsRepo.settingsFlow

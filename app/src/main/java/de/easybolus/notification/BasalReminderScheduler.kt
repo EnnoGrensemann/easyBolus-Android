@@ -45,6 +45,8 @@ object BasalReminderScheduler {
 
     private const val PREFS_NAME = "easybolus_basal_reminder_state"
     private const val KEY_REPEAT_COUNT = "repeat_count"
+    private const val KEY_PENDING_TRIGGER_AT = "pending_trigger_at"
+    private const val KEY_PENDING_IS_REPEAT = "pending_is_repeat"
 
     private val bgScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -74,6 +76,17 @@ object BasalReminderScheduler {
         val appContext = context.applicationContext
         bgScope.launch {
             val settings = SettingsRepository(appContext).getCurrentSettings()
+            if (!settings.basalReminderEnabled) {
+                cancelAlarmAndNotification(appContext)
+                return@launch
+            }
+            val nowMs = System.currentTimeMillis()
+            val pendingAt = getPendingTriggerAt(appContext)
+            if (pendingAt > nowMs) {
+                // Aktiven Snooze (+30 Min) oder 15-Min-Repeat bei Prozess-Neustart NICHT überschreiben!
+                scheduleAlarmAt(appContext, pendingAt, isRepeat = getPendingIsRepeat(appContext))
+                return@launch
+            }
             scheduleNext(appContext, settings, skipToday = false)
         }
     }
@@ -93,6 +106,7 @@ object BasalReminderScheduler {
             cancelAlarmAndNotification(appContext)
             return
         }
+        clearPendingTrigger(appContext)
         scheduleAlarmAt(appContext, nextMillis, isRepeat = false)
     }
 
@@ -101,6 +115,7 @@ object BasalReminderScheduler {
         NotificationManagerCompat.from(appContext).cancel(NOTIF_ID_BASAL)
         setRepeatCount(appContext, 0)
         val triggerAt = System.currentTimeMillis() + SNOOZE_MINUTES * 60_000L
+        savePendingTrigger(appContext, triggerAt, isRepeat = false)
         scheduleAlarmAt(appContext, triggerAt, isRepeat = false)
     }
 
@@ -108,6 +123,7 @@ object BasalReminderScheduler {
         val appContext = context.applicationContext
         NotificationManagerCompat.from(appContext).cancel(NOTIF_ID_BASAL)
         cancelPendingAlarm(appContext)
+        clearPendingTrigger(appContext)
         setRepeatCount(appContext, 0)
 
         val settings = SettingsRepository(appContext).getCurrentSettings()
@@ -133,6 +149,7 @@ object BasalReminderScheduler {
         val appContext = context.applicationContext
         NotificationManagerCompat.from(appContext).cancel(NOTIF_ID_BASAL)
         cancelPendingAlarm(appContext)
+        clearPendingTrigger(appContext)
         setRepeatCount(appContext, 0)
         val settings = SettingsRepository(appContext).getCurrentSettings()
         scheduleNext(appContext, settings, skipToday = true)
@@ -142,6 +159,7 @@ object BasalReminderScheduler {
         val appContext = context.applicationContext
         NotificationManagerCompat.from(appContext).cancel(NOTIF_ID_BASAL)
         cancelPendingAlarm(appContext)
+        clearPendingTrigger(appContext)
         setRepeatCount(appContext, 0)
         bgScope.launch {
             val settings = SettingsRepository(appContext).getCurrentSettings()
@@ -153,6 +171,7 @@ object BasalReminderScheduler {
 
     internal suspend fun handleAlarmFired(context: Context, isRepeat: Boolean) {
         val appContext = context.applicationContext
+        clearPendingTrigger(appContext)
         val settings = SettingsRepository(appContext).getCurrentSettings()
         if (!settings.basalReminderEnabled) {
             cancelAlarmAndNotification(appContext)
@@ -173,6 +192,7 @@ object BasalReminderScheduler {
 
         if (currentRepeat < MAX_REPEAT_COUNT) {
             val nextRepeatMillis = System.currentTimeMillis() + REPEAT_INTERVAL_MS
+            savePendingTrigger(appContext, nextRepeatMillis, isRepeat = true)
             scheduleAlarmAt(appContext, nextRepeatMillis, isRepeat = true)
         } else {
             setRepeatCount(appContext, 0)
@@ -232,9 +252,34 @@ object BasalReminderScheduler {
 
     private fun cancelAlarmAndNotification(appContext: Context) {
         cancelPendingAlarm(appContext)
+        clearPendingTrigger(appContext)
         setRepeatCount(appContext, 0)
         NotificationManagerCompat.from(appContext).cancel(NOTIF_ID_BASAL)
     }
+
+    private fun savePendingTrigger(appContext: Context, triggerAtMillis: Long, isRepeat: Boolean) {
+        appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putLong(KEY_PENDING_TRIGGER_AT, triggerAtMillis)
+            .putBoolean(KEY_PENDING_IS_REPEAT, isRepeat)
+            .apply()
+    }
+
+    private fun clearPendingTrigger(appContext: Context) {
+        appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .remove(KEY_PENDING_TRIGGER_AT)
+            .remove(KEY_PENDING_IS_REPEAT)
+            .apply()
+    }
+
+    private fun getPendingTriggerAt(appContext: Context): Long =
+        appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getLong(KEY_PENDING_TRIGGER_AT, 0L)
+
+    private fun getPendingIsRepeat(appContext: Context): Boolean =
+        appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_PENDING_IS_REPEAT, false)
 
     private fun getRepeatCount(appContext: Context): Int =
         appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

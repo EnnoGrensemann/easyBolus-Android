@@ -67,6 +67,7 @@ import de.easybolus.data.local.DiaryEntryType
 import de.easybolus.data.local.TrendArrow
 import de.easybolus.data.settings.GlucoseUnit
 import de.easybolus.domain.GlucoseFormatter
+import de.easybolus.notification.PendingSplitBolus
 import de.easybolus.ui.theme.BasalMarkerPurple
 import de.easybolus.ui.theme.BgLowRed
 import de.easybolus.ui.theme.BolusMarkerBlue
@@ -119,6 +120,9 @@ private fun diaryTypeLabel(type: DiaryEntryType): String = when (type) {
 fun DiaryScreen(
     entries: List<DiaryEntryEntity>,
     glucoseUnit: GlucoseUnit,
+    pendingSplits: List<PendingSplitBolus> = emptyList(),
+    onOpenPendingSplit: (PendingSplitBolus) -> Unit = {},
+    onDismissPendingSplit: (PendingSplitBolus) -> Unit = {},
     onExportCsv: () -> Unit,
     onUpdateEntry: (DiaryEntryEntity) -> Unit,
     onDeleteEntry: (DiaryEntryEntity) -> Unit,
@@ -175,7 +179,87 @@ fun DiaryScreen(
             }
         }
 
-        if (entries.isEmpty()) {
+        if (pendingSplits.isNotEmpty()) {
+            val timeFmt = remember(locale) { SimpleDateFormat("HH:mm", locale) }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                pendingSplits.forEach { split ->
+                    val part2Text = String.format(locale, "%.1f %s", split.part2Units, ieUnit)
+                    val totalText = String.format(locale, "%.1f %s", split.totalUnits, ieUnit)
+                    val dueText = timeFmt.format(Date(split.dueAtMillis))
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                        ),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenPendingSplit(split) }
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.diary_pending_split_title),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                Text(
+                                    text = part2Text,
+                                    style = TextStyle(
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Text(
+                                text = stringResource(R.string.diary_pending_split_due, dueText, totalText),
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                            )
+                            if (!split.note.isNullOrBlank()) {
+                                Text(
+                                    text = split.note,
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                TextButton(onClick = { onDismissPendingSplit(split) }) {
+                                    Text(stringResource(R.string.notif_split_action_dismiss), fontSize = 12.sp)
+                                }
+                                Spacer(modifier = Modifier.width(6.dp))
+                                androidx.compose.material3.Button(
+                                    onClick = { onOpenPendingSplit(split) },
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Text(stringResource(R.string.diary_pending_split_action_inject), fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (entries.isEmpty() && pendingSplits.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()

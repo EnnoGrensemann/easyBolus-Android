@@ -40,6 +40,9 @@ object PendingSplitStore {
     private const val KEY_SPLITS = "splits_json"
     private const val KEY_NEXT_ID = "next_id"
 
+    private val _changes = kotlinx.coroutines.flow.MutableStateFlow(0)
+    val changes: kotlinx.coroutines.flow.StateFlow<Int> = _changes
+
     fun nextId(context: Context): Int {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val id = prefs.getInt(KEY_NEXT_ID, 2100)
@@ -98,6 +101,7 @@ object PendingSplitStore {
             .edit()
             .putString(KEY_SPLITS, arr.toString())
             .apply()
+        _changes.value = _changes.value + 1
     }
 }
 

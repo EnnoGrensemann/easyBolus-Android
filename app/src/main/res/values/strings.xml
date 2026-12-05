@@ -331,4 +331,7 @@
     <string name="settings_activity_chart_integrated">Integrated</string>
     <string name="settings_activity_chart_separate">Separate (below)</string>
     <string name="chart_axis_steps">Steps</string>
+    <string name="diary_pending_split_title">Pending Split Bolus (Part 2)</string>
+    <string name="diary_pending_split_due">Scheduled for %1$s · Total %2$s</string>
+    <string name="diary_pending_split_action_inject">Inject now / adjust</string>
 </resources>
