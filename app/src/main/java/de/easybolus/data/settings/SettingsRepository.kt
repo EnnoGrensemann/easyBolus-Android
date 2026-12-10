@@ -86,7 +86,10 @@ data class UserSettings(
     val healthConnectEnabled: Boolean = false,
     val activityLightReductionPercent: Int = 15,
     val activityIntenseReductionPercent: Int = 30,
-    val activityChartMode: ActivityChartMode = ActivityChartMode.SEPARATE
+    val activityChartMode: ActivityChartMode = ActivityChartMode.SEPARATE,
+    val backupReminderEnabled: Boolean = false,
+    val backupReminderIntervalDays: Int = 7,
+    val lastBackupTimestampMillis: Long = 0L
 ) {
     fun carbRatioForHour(hour: Int): Double {
         if (!useHourlyCarbRatio || hourlyCarbRatios.size != 24) return carbRatio
@@ -125,6 +128,9 @@ class SettingsRepository(private val context: Context) {
         val ACTIVITY_LIGHT_REDUCTION_PERCENT = intPreferencesKey("activity_light_reduction_percent")
         val ACTIVITY_INTENSE_REDUCTION_PERCENT = intPreferencesKey("activity_intense_reduction_percent")
         val ACTIVITY_CHART_MODE = stringPreferencesKey("activity_chart_mode")
+        val BACKUP_REMINDER_ENABLED = booleanPreferencesKey("backup_reminder_enabled")
+        val BACKUP_REMINDER_INTERVAL_DAYS = intPreferencesKey("backup_reminder_interval_days")
+        val LAST_BACKUP_TIMESTAMP_MILLIS = androidx.datastore.preferences.core.longPreferencesKey("last_backup_timestamp_millis")
     }
 
     private fun parseBasalSchedule(raw: String?): Map<Int, BasalDaySchedule> {
@@ -202,13 +208,22 @@ class SettingsRepository(private val context: Context) {
             activityIntenseReductionPercent = (prefs[Keys.ACTIVITY_INTENSE_REDUCTION_PERCENT] ?: 30).coerceIn(10, 60),
             activityChartMode = prefs[Keys.ACTIVITY_CHART_MODE]
                 ?.let { raw -> ActivityChartMode.entries.firstOrNull { it.name == raw } }
-                ?: ActivityChartMode.SEPARATE
+                ?: ActivityChartMode.SEPARATE,
+            backupReminderEnabled = prefs[Keys.BACKUP_REMINDER_ENABLED] ?: false,
+            backupReminderIntervalDays = (prefs[Keys.BACKUP_REMINDER_INTERVAL_DAYS] ?: 7).coerceIn(1, 90),
+            lastBackupTimestampMillis = prefs[Keys.LAST_BACKUP_TIMESTAMP_MILLIS] ?: 0L
         )
     }
 
     suspend fun getCurrentSettings(): UserSettings = settingsFlow.first()
 
     suspend fun isJugglucoEnabled(): Boolean = getCurrentSettings().jugglucoEnabled
+
+    suspend fun recordBackupCompleted(timestampMillis: Long = System.currentTimeMillis()) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.LAST_BACKUP_TIMESTAMP_MILLIS] = timestampMillis
+        }
+    }
 
     suspend fun updateSettings(settings: UserSettings) {
         context.dataStore.edit { prefs ->
@@ -244,6 +259,11 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.ACTIVITY_LIGHT_REDUCTION_PERCENT] = settings.activityLightReductionPercent.coerceIn(5, 50)
             prefs[Keys.ACTIVITY_INTENSE_REDUCTION_PERCENT] = settings.activityIntenseReductionPercent.coerceIn(10, 60)
             prefs[Keys.ACTIVITY_CHART_MODE] = settings.activityChartMode.name
+            prefs[Keys.BACKUP_REMINDER_ENABLED] = settings.backupReminderEnabled
+            prefs[Keys.BACKUP_REMINDER_INTERVAL_DAYS] = settings.backupReminderIntervalDays.coerceIn(1, 90)
+            if (settings.lastBackupTimestampMillis > 0L) {
+                prefs[Keys.LAST_BACKUP_TIMESTAMP_MILLIS] = settings.lastBackupTimestampMillis
+            }
         }
     }
 }

@@ -43,6 +43,7 @@ object EasyBolusNotifier {
     private const val CHANNEL_CORRECTION = "easybolus_correction_alert"
     const val CHANNEL_SPLIT_REMINDER = "easybolus_split_reminder"
     const val CHANNEL_BASAL_REMINDER = "easybolus_basal_reminder"
+    const val CHANNEL_BACKUP_REMINDER = "easybolus_backup_reminder"
     private const val NOTIF_ID_PERSISTENT = 1001
     private const val NOTIF_ID_CORRECTION = 1002
     private const val PREFS_NAME = "easybolus_alert_state"
@@ -94,10 +95,16 @@ object EasyBolusNotifier {
         ).apply {
             enableVibration(true)
         }
+        val backupChannel = NotificationChannel(
+            CHANNEL_BACKUP_REMINDER,
+            context.getString(R.string.notif_channel_backup),
+            NotificationManager.IMPORTANCE_DEFAULT
+        )
         nm.createNotificationChannel(persistentChannel)
         nm.createNotificationChannel(correctionChannel)
         nm.createNotificationChannel(splitChannel)
         nm.createNotificationChannel(basalChannel)
+        nm.createNotificationChannel(backupChannel)
     }
 
     fun resetCorrectionTimerOnBolus(context: Context) {

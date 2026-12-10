@@ -103,7 +103,7 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private enum class SettingsCategory {
+enum class SettingsCategory {
     APPEARANCE,
     INSULIN_PEN,
     TARGETS,
@@ -116,6 +116,7 @@ private enum class SettingsCategory {
 fun SettingsScreen(
     settings: UserSettings,
     hasJugglucoData: Boolean = false,
+    initialCategory: SettingsCategory? = null,
     onBack: () -> Unit,
     onSaveSettings: (UserSettings) -> Unit,
     onInsertDemoData: () -> Unit,
@@ -123,6 +124,7 @@ fun SettingsScreen(
     onExportFullCsv: () -> Unit,
     onRequestFullBackupJson: ((String) -> Unit) -> Unit,
     onRestoreFullBackupJson: (String, (Boolean, Int, Int) -> Unit) -> Unit,
+    onBackupCompleted: () -> Unit = {},
     onHealthConnectChanged: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -132,7 +134,7 @@ fun SettingsScreen(
     val ieUnit = stringResource(R.string.unit_ie)
     val isDark = MaterialTheme.colorScheme.background.red < 0.2f
 
-    var activeCategory by remember { mutableStateOf<SettingsCategory?>(null) }
+    var activeCategory by remember(initialCategory) { mutableStateOf(initialCategory) }
 
     BackHandler {
         if (activeCategory != null) {
@@ -220,6 +222,12 @@ fun SettingsScreen(
     }
     var activityChartMode by remember(settings) {
         mutableStateOf(settings.activityChartMode)
+    }
+    var backupReminderEnabled by remember(settings) {
+        mutableStateOf(settings.backupReminderEnabled)
+    }
+    var backupReminderIntervalDays by remember(settings) {
+        mutableIntStateOf(settings.backupReminderIntervalDays)
     }
     var healthConnectStatus by remember {
         mutableStateOf(HealthConnectStatus.UNAVAILABLE)
@@ -309,7 +317,9 @@ fun SettingsScreen(
             healthConnectEnabled = healthConnectEnabled,
             activityLightReductionPercent = activityLightReductionPercent.coerceIn(5, 50),
             activityIntenseReductionPercent = activityIntenseReductionPercent.coerceIn(10, 60),
-            activityChartMode = activityChartMode
+            activityChartMode = activityChartMode,
+            backupReminderEnabled = backupReminderEnabled,
+            backupReminderIntervalDays = backupReminderIntervalDays
         )
     }
 
@@ -363,6 +373,7 @@ fun SettingsScreen(
         if (uri != null) {
             onRequestFullBackupJson { json ->
                 if (writeTextToUri(uri, json)) {
+                    onBackupCompleted()
                     Toast.makeText(context, exportOkText, Toast.LENGTH_SHORT).show()
                 }
             }
@@ -1425,6 +1436,7 @@ fun SettingsScreen(
                                             context.startActivity(
                                                 android.content.Intent.createChooser(sendIntent, chooserTitle)
                                             )
+                                            onBackupCompleted()
                                         }
                                     }
                                 },
@@ -1439,6 +1451,85 @@ fun SettingsScreen(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(stringResource(R.string.btn_backup_restore_file))
+                            }
+                        }
+
+                        SettingsDetailCard {
+                            Text(
+                                text = stringResource(R.string.settings_backup_reminder_title),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_backup_reminder_desc),
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            val lastBackupLabel = if (settings.lastBackupTimestampMillis > 0L) {
+                                val formatted = SimpleDateFormat("dd.MM.yyyy, HH:mm", locale)
+                                    .format(Date(settings.lastBackupTimestampMillis))
+                                stringResource(R.string.settings_backup_last_date, formatted)
+                            } else {
+                                stringResource(R.string.settings_backup_last_never)
+                            }
+                            Text(
+                                text = lastBackupLabel,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.settings_backup_reminder_toggle),
+                                    fontSize = 14.sp,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Switch(
+                                    checked = backupReminderEnabled,
+                                    onCheckedChange = { enabled ->
+                                        backupReminderEnabled = enabled
+                                        onSaveSettings(buildCurrentSettings())
+                                    }
+                                )
+                            }
+                            if (backupReminderEnabled) {
+                                val intervals = listOf(
+                                    3 to R.string.settings_backup_interval_3d,
+                                    7 to R.string.settings_backup_interval_7d,
+                                    14 to R.string.settings_backup_interval_14d,
+                                    30 to R.string.settings_backup_interval_30d
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    intervals.chunked(2).forEach { pair ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            pair.forEach { (days, labelRes) ->
+                                                FilterChip(
+                                                    selected = backupReminderIntervalDays == days,
+                                                    onClick = {
+                                                        backupReminderIntervalDays = days
+                                                        onSaveSettings(buildCurrentSettings())
+                                                    },
+                                                    label = {
+                                                        Text(
+                                                            text = stringResource(labelRes),
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    },
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
 

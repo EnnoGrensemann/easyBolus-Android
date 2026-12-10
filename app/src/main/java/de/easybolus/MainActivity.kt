@@ -13,7 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
@@ -39,6 +39,7 @@ import de.easybolus.ui.MainViewModel
 import de.easybolus.ui.bolus.BolusAndEntrySheet
 import android.content.Intent
 import androidx.core.util.Consumer
+import de.easybolus.notification.BackupReminderScheduler
 import de.easybolus.notification.BasalReminderScheduler
 import de.easybolus.notification.PendingSplitBolus
 import de.easybolus.notification.PendingSplitStore
@@ -50,6 +51,7 @@ import de.easybolus.ui.bolus.PendingSplitConfirmDialog
 import de.easybolus.ui.diary.DiaryScreen
 import de.easybolus.ui.home.HomeScreen
 import de.easybolus.ui.reports.ReportsScreen
+import de.easybolus.ui.settings.SettingsCategory
 import de.easybolus.ui.settings.SettingsScreen
 import de.easybolus.ui.theme.EasyBolusTheme
 import de.easybolus.ui.theme.isEasyBolusDarkTheme
@@ -85,7 +87,16 @@ private fun EasyBolusRoot(
     val settings by viewModel.settingsFlow.collectAsState()
     val pendingSplits by viewModel.pendingSplits.collectAsState()
 
-    var currentScreen by remember { mutableStateOf(AppScreen.HOME) }
+    val openBackupInitial = activity.intent?.getBooleanExtra(
+        BackupReminderScheduler.EXTRA_OPEN_BACKUP_SETTINGS,
+        false
+    ) == true
+    var currentScreen by remember {
+        mutableStateOf(if (openBackupInitial) AppScreen.SETTINGS else AppScreen.HOME)
+    }
+    var initialSettingsCategory by remember {
+        mutableStateOf(if (openBackupInitial) SettingsCategory.BACKUP else null)
+    }
     var showBolusSheet by remember { mutableStateOf(false) }
     var bolusReminder by remember { mutableStateOf<BolusReminderData?>(null) }
     var activePendingSplit by remember {
@@ -106,6 +117,10 @@ private fun EasyBolusRoot(
             }
             if (newIntent.getBooleanExtra(BasalReminderScheduler.EXTRA_OPEN_BASAL_REMINDER, false)) {
                 showBasalReminderDialog = true
+            }
+            if (newIntent.getBooleanExtra(BackupReminderScheduler.EXTRA_OPEN_BACKUP_SETTINGS, false)) {
+                initialSettingsCategory = SettingsCategory.BACKUP
+                currentScreen = AppScreen.SETTINGS
             }
         }
         val lifecycleObserver = androidx.lifecycle.LifecycleEventObserver { _, event ->
@@ -173,11 +188,10 @@ private fun EasyBolusRoot(
                             onClick = { currentScreen = AppScreen.HOME },
                             icon = {
                                 Icon(
-                                    Icons.Default.Dashboard,
+                                    Icons.Default.Home,
                                     contentDescription = stringResource(R.string.nav_home)
                                 )
-                            },
-                            label = { Text(stringResource(R.string.nav_home)) }
+                            }
                         )
                         NavigationBarItem(
                             selected = currentScreen == AppScreen.DIARY,
@@ -187,8 +201,7 @@ private fun EasyBolusRoot(
                                     Icons.AutoMirrored.Filled.MenuBook,
                                     contentDescription = stringResource(R.string.nav_diary)
                                 )
-                            },
-                            label = { Text(stringResource(R.string.nav_diary)) }
+                            }
                         )
                         NavigationBarItem(
                             selected = currentScreen == AppScreen.REPORTS,
@@ -198,8 +211,7 @@ private fun EasyBolusRoot(
                                     Icons.Default.BarChart,
                                     contentDescription = stringResource(R.string.reports_title)
                                 )
-                            },
-                            label = { Text(stringResource(R.string.reports_title)) }
+                            }
                         )
                     }
                 }
@@ -233,7 +245,11 @@ private fun EasyBolusRoot(
                 AppScreen.SETTINGS -> SettingsScreen(
                     settings = settings,
                     hasJugglucoData = homeState.hasJugglucoData,
-                    onBack = { currentScreen = AppScreen.HOME },
+                    initialCategory = initialSettingsCategory,
+                    onBack = {
+                        initialSettingsCategory = null
+                        currentScreen = AppScreen.HOME
+                    },
                     onSaveSettings = { viewModel.updateSettings(it) },
                     onInsertDemoData = { viewModel.insertDemoData() },
                     onClearDemoData = { viewModel.clearDemoData() },
@@ -248,6 +264,7 @@ private fun EasyBolusRoot(
                     onRestoreFullBackupJson = { json, onResult ->
                         viewModel.restoreFullBackupJson(json, onResult)
                     },
+                    onBackupCompleted = { viewModel.recordBackupCompleted() },
                     onHealthConnectChanged = { viewModel.refreshHealthConnect() },
                     modifier = Modifier.fillMaxSize()
                 )

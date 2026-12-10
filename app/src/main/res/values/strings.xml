@@ -334,4 +334,17 @@
     <string name="diary_pending_split_title">Pending Split Bolus (Part 2)</string>
     <string name="diary_pending_split_due">Scheduled for %1$s · Total %2$s</string>
     <string name="diary_pending_split_action_inject">Inject now / adjust</string>
+    <string name="settings_backup_reminder_title">Backup reminder</string>
+    <string name="settings_backup_reminder_toggle">Remind regularly to back up</string>
+    <string name="settings_backup_reminder_desc">Reminds after the selected interval since your last JSON backup.</string>
+    <string name="settings_backup_last_date">Last backup: %1$s</string>
+    <string name="settings_backup_last_never">No backup created yet</string>
+    <string name="settings_backup_interval_3d">3 days</string>
+    <string name="settings_backup_interval_7d">1 week</string>
+    <string name="settings_backup_interval_14d">2 weeks</string>
+    <string name="settings_backup_interval_30d">1 month</string>
+    <string name="notif_channel_backup">Backup Reminder</string>
+    <string name="notif_backup_title">Create backup</string>
+    <string name="notif_backup_body">Your last backup was over %1$s ago. Tap here to save a new backup.</string>
+    <string name="notif_backup_body_never">No backup created yet. Tap here to back up your data.</string>
 </resources>

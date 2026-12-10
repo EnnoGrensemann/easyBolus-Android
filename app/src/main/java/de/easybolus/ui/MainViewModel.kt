@@ -534,7 +534,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 settings = newSettings,
                 skipToday = false
             )
+            de.easybolus.notification.BackupReminderScheduler.scheduleNext(
+                context = getApplication(),
+                settings = newSettings
+            )
             de.easybolus.notification.EasyBolusNotifier.refreshAll(getApplication(), evaluateCorrection = false)
+        }
+    }
+
+    fun recordBackupCompleted() {
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            settingsRepo.recordBackupCompleted(now)
+            val updated = settingsFlow.value.copy(lastBackupTimestampMillis = now)
+            de.easybolus.notification.BackupReminderScheduler.onBackupCompleted(
+                context = getApplication(),
+                settings = updated
+            )
         }
     }
 

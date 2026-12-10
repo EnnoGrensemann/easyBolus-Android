@@ -85,6 +85,15 @@
             </intent-filter>
         </receiver>
 
+        <!-- Regelmäßige Backup-Erinnerung -->
+        <receiver
+            android:name=".notification.BackupReminderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
         <!-- FileProvider für CSV- & JSON-Export -->
         <provider
             android:name="androidx.core.content.FileProvider"

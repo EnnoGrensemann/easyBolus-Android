@@ -1,6 +1,6 @@
 # easyBOLUS
 
-**Version 1.5.9** · Entwickelt vollständig mit **Antigravity**
+**Version 1.5.10** · Entwickelt vollständig mit **Antigravity**
 
 Eine moderne, schlanke Android-App (Jetpack Compose / Material 3) zur schnellen Bolus-Berechnung, Dokumentation von Kohlenhydraten, Bolus- & Basal-Insulin, detaillierten Berichten (TIR & AGP) sowie zur Live-Anzeige von CGM-Glukosewerten aus **Juggluco / xDrip** – oder komplett manuell ohne Sensor.
 

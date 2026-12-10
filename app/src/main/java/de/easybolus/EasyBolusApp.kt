@@ -5,6 +5,7 @@ import android.content.IntentFilter
 import android.os.Build
 import de.easybolus.data.juggluco.JugglucoBroadcastParser
 import de.easybolus.data.juggluco.JugglucoBroadcastReceiver
+import de.easybolus.notification.BackupReminderScheduler
 import de.easybolus.notification.BasalReminderScheduler
 import de.easybolus.notification.EasyBolusNotifier
 
@@ -17,6 +18,7 @@ class EasyBolusApp : Application() {
         EasyBolusNotifier.ensureChannels(this)
         EasyBolusNotifier.refreshAllAsync(this)
         BasalReminderScheduler.rescheduleFromSettingsAsync(this)
+        BackupReminderScheduler.rescheduleFromSettingsAsync(this)
 
         val filter = IntentFilter().apply {
             addAction(JugglucoBroadcastParser.ACTION_GLUCODATA_MINUTE)

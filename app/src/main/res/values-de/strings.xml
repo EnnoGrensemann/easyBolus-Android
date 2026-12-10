@@ -334,4 +334,17 @@
     <string name="diary_pending_split_title">Vorgemerkter Split-Bolus (Teil 2)</string>
     <string name="diary_pending_split_due">Geplant für %1$s Uhr · Gesamt %2$s</string>
     <string name="diary_pending_split_action_inject">Jetzt spritzen / anpassen</string>
+    <string name="settings_backup_reminder_title">Backup-Erinnerung</string>
+    <string name="settings_backup_reminder_toggle">Regelmäßig an Backup erinnern</string>
+    <string name="settings_backup_reminder_desc">Erinnert nach Ablauf des gewählten Zeitraums seit dem letzten JSON-Backup.</string>
+    <string name="settings_backup_last_date">Letztes Backup: %1$s</string>
+    <string name="settings_backup_last_never">Noch kein Backup erstellt</string>
+    <string name="settings_backup_interval_3d">3 Tage</string>
+    <string name="settings_backup_interval_7d">1 Woche</string>
+    <string name="settings_backup_interval_14d">2 Wochen</string>
+    <string name="settings_backup_interval_30d">1 Monat</string>
+    <string name="notif_channel_backup">Backup-Erinnerung</string>
+    <string name="notif_backup_title">Backup erstellen</string>
+    <string name="notif_backup_body">Dein letztes Backup ist über %1$s her. Tippe hier, um ein neues Backup zu sichern.</string>
+    <string name="notif_backup_body_never">Es wurde noch kein Backup erstellt. Tippe hier, um deine Daten zu sichern.</string>
 </resources>

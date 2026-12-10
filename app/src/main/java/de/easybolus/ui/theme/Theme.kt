@@ -68,22 +68,16 @@ fun EasyBolusTheme(
 ) {
     val isDark = isEasyBolusDarkTheme(themeMode)
     val context = LocalContext.current
-    val colorScheme = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        val dynamic = if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        // Gmail-like clear card vs canvas separation while preserving full Material You accents
-        if (isDark) {
-            dynamic.copy(
-                background = dynamic.surfaceContainerLowest,
-                surface = dynamic.surfaceContainerLow
-            )
-        } else {
-            dynamic.copy(
-                background = dynamic.surfaceContainerLow,
-                surface = Color.White
-            )
-        }
+    val colorScheme = if (isDark) {
+        DarkColorScheme
+    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val dynamic = dynamicLightColorScheme(context)
+        dynamic.copy(
+            background = dynamic.surfaceContainerLow,
+            surface = Color.White
+        )
     } else {
-        if (isDark) DarkColorScheme else LightColorScheme
+        LightColorScheme
     }
 
     MaterialTheme(
