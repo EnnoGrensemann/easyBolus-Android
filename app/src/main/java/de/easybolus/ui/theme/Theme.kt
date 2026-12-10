@@ -48,10 +48,10 @@ private val DarkColorScheme = darkColorScheme(
     onSurface = TextPrimaryDark,
     surfaceContainer = NavBarDark,
     surfaceContainerLow = CardDark,
-    surfaceContainerHigh = Color(0xFF2F3136),
-    surfaceVariant = Color(0xFF303136),
+    surfaceContainerHigh = Color(0xFF282A2E),
+    surfaceVariant = Color(0xFF26282C),
     onSurfaceVariant = TextSecondaryDark,
-    outlineVariant = Color(0xFF3A3C42)
+    outlineVariant = Color(0xFF2C2E33)
 )
 
 @Composable

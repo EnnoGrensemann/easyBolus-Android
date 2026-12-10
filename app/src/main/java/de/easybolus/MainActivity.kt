@@ -6,7 +6,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -21,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -30,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -180,39 +185,47 @@ private fun EasyBolusRoot(
             },
             bottomBar = {
                 if (currentScreen != AppScreen.SETTINGS) {
-                    NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainer
                     ) {
-                        NavigationBarItem(
-                            selected = currentScreen == AppScreen.HOME,
-                            onClick = { currentScreen = AppScreen.HOME },
-                            icon = {
-                                Icon(
-                                    Icons.Default.Home,
-                                    contentDescription = stringResource(R.string.nav_home)
-                                )
-                            }
-                        )
-                        NavigationBarItem(
-                            selected = currentScreen == AppScreen.DIARY,
-                            onClick = { currentScreen = AppScreen.DIARY },
-                            icon = {
-                                Icon(
-                                    Icons.AutoMirrored.Filled.MenuBook,
-                                    contentDescription = stringResource(R.string.nav_diary)
-                                )
-                            }
-                        )
-                        NavigationBarItem(
-                            selected = currentScreen == AppScreen.REPORTS,
-                            onClick = { currentScreen = AppScreen.REPORTS },
-                            icon = {
-                                Icon(
-                                    Icons.Default.BarChart,
-                                    contentDescription = stringResource(R.string.reports_title)
-                                )
-                            }
-                        )
+                        NavigationBar(
+                            containerColor = Color.Transparent,
+                            windowInsets = WindowInsets(0),
+                            modifier = Modifier
+                                .navigationBarsPadding()
+                                .height(56.dp)
+                        ) {
+                            NavigationBarItem(
+                                selected = currentScreen == AppScreen.HOME,
+                                onClick = { currentScreen = AppScreen.HOME },
+                                icon = {
+                                    Icon(
+                                        Icons.Default.Home,
+                                        contentDescription = stringResource(R.string.nav_home)
+                                    )
+                                }
+                            )
+                            NavigationBarItem(
+                                selected = currentScreen == AppScreen.DIARY,
+                                onClick = { currentScreen = AppScreen.DIARY },
+                                icon = {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.MenuBook,
+                                        contentDescription = stringResource(R.string.nav_diary)
+                                    )
+                                }
+                            )
+                            NavigationBarItem(
+                                selected = currentScreen == AppScreen.REPORTS,
+                                onClick = { currentScreen = AppScreen.REPORTS },
+                                icon = {
+                                    Icon(
+                                        Icons.Default.BarChart,
+                                        contentDescription = stringResource(R.string.reports_title)
+                                    )
+                                }
+                            )
+                        }
                     }
                 }
             }
