@@ -347,4 +347,8 @@
     <string name="notif_backup_title">Create backup</string>
     <string name="notif_backup_body">Your last backup was over %1$s ago. Tap here to save a new backup.</string>
     <string name="notif_backup_body_never">No backup created yet. Tap here to back up your data.</string>
+    <string name="settings_glucose_range_display">Target range indicator on glucose value</string>
+    <string name="settings_glucose_range_dot">Color dot</string>
+    <string name="settings_glucose_range_text">Colored text</string>
+    <string name="settings_glucose_range_none">No dot or color</string>
 </resources>

@@ -42,6 +42,12 @@ enum class ActivityChartMode {
     SEPARATE
 }
 
+enum class GlucoseRangeDisplayMode {
+    COLOR_DOT,
+    COLORED_TEXT,
+    NONE
+}
+
 /**
  * Tageszeitplan für die Basal-Erinnerung.
  * @param enabled Ob an diesem Wochentag erinnert wird.
@@ -87,6 +93,7 @@ data class UserSettings(
     val activityLightReductionPercent: Int = 15,
     val activityIntenseReductionPercent: Int = 30,
     val activityChartMode: ActivityChartMode = ActivityChartMode.SEPARATE,
+    val glucoseRangeDisplayMode: GlucoseRangeDisplayMode = GlucoseRangeDisplayMode.COLOR_DOT,
     val backupReminderEnabled: Boolean = false,
     val backupReminderIntervalDays: Int = 7,
     val lastBackupTimestampMillis: Long = 0L
@@ -128,6 +135,7 @@ class SettingsRepository(private val context: Context) {
         val ACTIVITY_LIGHT_REDUCTION_PERCENT = intPreferencesKey("activity_light_reduction_percent")
         val ACTIVITY_INTENSE_REDUCTION_PERCENT = intPreferencesKey("activity_intense_reduction_percent")
         val ACTIVITY_CHART_MODE = stringPreferencesKey("activity_chart_mode")
+        val GLUCOSE_RANGE_DISPLAY_MODE = stringPreferencesKey("glucose_range_display_mode")
         val BACKUP_REMINDER_ENABLED = booleanPreferencesKey("backup_reminder_enabled")
         val BACKUP_REMINDER_INTERVAL_DAYS = intPreferencesKey("backup_reminder_interval_days")
         val LAST_BACKUP_TIMESTAMP_MILLIS = androidx.datastore.preferences.core.longPreferencesKey("last_backup_timestamp_millis")
@@ -209,6 +217,9 @@ class SettingsRepository(private val context: Context) {
             activityChartMode = prefs[Keys.ACTIVITY_CHART_MODE]
                 ?.let { raw -> ActivityChartMode.entries.firstOrNull { it.name == raw } }
                 ?: ActivityChartMode.SEPARATE,
+            glucoseRangeDisplayMode = prefs[Keys.GLUCOSE_RANGE_DISPLAY_MODE]
+                ?.let { raw -> GlucoseRangeDisplayMode.entries.firstOrNull { it.name == raw } }
+                ?: GlucoseRangeDisplayMode.COLOR_DOT,
             backupReminderEnabled = prefs[Keys.BACKUP_REMINDER_ENABLED] ?: false,
             backupReminderIntervalDays = (prefs[Keys.BACKUP_REMINDER_INTERVAL_DAYS] ?: 7).coerceIn(1, 90),
             lastBackupTimestampMillis = prefs[Keys.LAST_BACKUP_TIMESTAMP_MILLIS] ?: 0L
@@ -259,6 +270,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.ACTIVITY_LIGHT_REDUCTION_PERCENT] = settings.activityLightReductionPercent.coerceIn(5, 50)
             prefs[Keys.ACTIVITY_INTENSE_REDUCTION_PERCENT] = settings.activityIntenseReductionPercent.coerceIn(10, 60)
             prefs[Keys.ACTIVITY_CHART_MODE] = settings.activityChartMode.name
+            prefs[Keys.GLUCOSE_RANGE_DISPLAY_MODE] = settings.glucoseRangeDisplayMode.name
             prefs[Keys.BACKUP_REMINDER_ENABLED] = settings.backupReminderEnabled
             prefs[Keys.BACKUP_REMINDER_INTERVAL_DAYS] = settings.backupReminderIntervalDays.coerceIn(1, 90)
             if (settings.lastBackupTimestampMillis > 0L) {

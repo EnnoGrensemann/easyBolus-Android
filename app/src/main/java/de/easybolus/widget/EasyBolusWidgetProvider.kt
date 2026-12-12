@@ -16,12 +16,15 @@ import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
 import android.util.SizeF
+import android.view.View
 import android.widget.RemoteViews
+import androidx.core.content.ContextCompat
 import de.easybolus.MainActivity
 import de.easybolus.R
 import de.easybolus.data.local.EasyBolusDatabase
 import de.easybolus.data.local.GlucoseReadingEntity
 import de.easybolus.data.local.TrendArrow
+import de.easybolus.data.settings.GlucoseRangeDisplayMode
 import de.easybolus.data.settings.GlucoseUnit
 import de.easybolus.data.settings.SettingsRepository
 import de.easybolus.data.settings.UserSettings
@@ -186,13 +189,35 @@ class EasyBolusWidgetProvider : AppWidgetProvider() {
             val bgAlpha = ((100 - settings.widgetTransparencyPercent.coerceIn(0, 100)) * 255 / 100)
                 .coerceIn(0, 255)
 
+            val defaultWidgetTextColor = ContextCompat.getColor(context, R.color.widget_text_primary)
+            val rangeDisplayMode = settings.glucoseRangeDisplayMode
+
             fun buildRemoteViews(layoutRes: Int, subtitle: String, chart: Bitmap): RemoteViews {
                 return RemoteViews(context.packageName, layoutRes).apply {
                     setOnClickPendingIntent(R.id.widget_root, pendingIntent)
                     setInt(R.id.widget_bg_image, "setImageAlpha", bgAlpha)
                     setTextViewText(R.id.widget_bg_value, bgText)
                     setTextViewText(R.id.widget_trend, trendText)
-                    setTextColor(R.id.widget_status_dot, dotColor)
+                    when (rangeDisplayMode) {
+                        GlucoseRangeDisplayMode.COLOR_DOT -> {
+                            setViewVisibility(R.id.widget_status_dot, View.VISIBLE)
+                            setTextColor(R.id.widget_status_dot, dotColor)
+                            setTextColor(R.id.widget_bg_value, defaultWidgetTextColor)
+                        }
+                        GlucoseRangeDisplayMode.COLORED_TEXT -> {
+                            setViewVisibility(R.id.widget_status_dot, View.GONE)
+                            val textColor = if (latest != null && !isStaleCgm) {
+                                dotColor
+                            } else {
+                                defaultWidgetTextColor
+                            }
+                            setTextColor(R.id.widget_bg_value, textColor)
+                        }
+                        GlucoseRangeDisplayMode.NONE -> {
+                            setViewVisibility(R.id.widget_status_dot, View.GONE)
+                            setTextColor(R.id.widget_bg_value, defaultWidgetTextColor)
+                        }
+                    }
                     setTextViewText(R.id.widget_subtitle, subtitle)
                     setTextViewText(R.id.widget_iob, iobStr)
                     setTextViewText(R.id.widget_cob, cobStr)

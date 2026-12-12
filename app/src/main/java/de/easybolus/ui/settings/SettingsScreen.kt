@@ -85,6 +85,7 @@ import de.easybolus.R
 import de.easybolus.data.health.HealthConnectManager
 import de.easybolus.data.health.HealthConnectStatus
 import de.easybolus.data.settings.ActivityChartMode
+import de.easybolus.data.settings.GlucoseRangeDisplayMode
 import de.easybolus.data.settings.BasalDaySchedule
 import de.easybolus.data.settings.CarbFactorMode
 import de.easybolus.data.settings.GlucoseUnit
@@ -223,6 +224,9 @@ fun SettingsScreen(
     var activityChartMode by remember(settings) {
         mutableStateOf(settings.activityChartMode)
     }
+    var glucoseRangeDisplayMode by remember(settings) {
+        mutableStateOf(settings.glucoseRangeDisplayMode)
+    }
     var backupReminderEnabled by remember(settings) {
         mutableStateOf(settings.backupReminderEnabled)
     }
@@ -318,6 +322,7 @@ fun SettingsScreen(
             activityLightReductionPercent = activityLightReductionPercent.coerceIn(5, 50),
             activityIntenseReductionPercent = activityIntenseReductionPercent.coerceIn(10, 60),
             activityChartMode = activityChartMode,
+            glucoseRangeDisplayMode = glucoseRangeDisplayMode,
             backupReminderEnabled = backupReminderEnabled,
             backupReminderIntervalDays = backupReminderIntervalDays
         )
@@ -698,6 +703,33 @@ fun SettingsScreen(
                                     selected = activityChartMode == ActivityChartMode.SEPARATE,
                                     onClick = { activityChartMode = ActivityChartMode.SEPARATE },
                                     label = { Text(stringResource(R.string.settings_activity_chart_separate)) }
+                                )
+                            }
+
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
+
+                            Text(
+                                text = stringResource(R.string.settings_glucose_range_display),
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 14.sp
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(
+                                        selected = glucoseRangeDisplayMode == GlucoseRangeDisplayMode.COLOR_DOT,
+                                        onClick = { glucoseRangeDisplayMode = GlucoseRangeDisplayMode.COLOR_DOT },
+                                        label = { Text(stringResource(R.string.settings_glucose_range_dot)) }
+                                    )
+                                    FilterChip(
+                                        selected = glucoseRangeDisplayMode == GlucoseRangeDisplayMode.COLORED_TEXT,
+                                        onClick = { glucoseRangeDisplayMode = GlucoseRangeDisplayMode.COLORED_TEXT },
+                                        label = { Text(stringResource(R.string.settings_glucose_range_text)) }
+                                    )
+                                }
+                                FilterChip(
+                                    selected = glucoseRangeDisplayMode == GlucoseRangeDisplayMode.NONE,
+                                    onClick = { glucoseRangeDisplayMode = GlucoseRangeDisplayMode.NONE },
+                                    label = { Text(stringResource(R.string.settings_glucose_range_none)) }
                                 )
                             }
                         }

@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import de.easybolus.R
 import de.easybolus.data.local.TrendArrow
 import de.easybolus.data.settings.ActivityChartMode
+import de.easybolus.data.settings.GlucoseRangeDisplayMode
 import de.easybolus.data.settings.GlucoseUnit
 import de.easybolus.domain.GlucoseFormatter
 import de.easybolus.ui.HomeUiState
@@ -132,6 +133,7 @@ fun HomeScreen(
                     }
                     val trend = uiState.latestGlucose?.trendArrow
                     val arrowText = if (isStaleCgm || trend == null || trend == TrendArrow.UNKNOWN) "" else trend.symbol
+                    val rangeDisplayMode = uiState.settings.glucoseRangeDisplayMode
                     val statusDotColor = when {
                         latestBg == null || isStaleCgm -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
                         latestBg < uiState.settings.targetRangeMin -> BgLowRed
@@ -140,19 +142,22 @@ fun HomeScreen(
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .clip(CircleShape)
-                                .background(statusDotColor)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
+                        if (rangeDisplayMode == GlucoseRangeDisplayMode.COLOR_DOT) {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .clip(CircleShape)
+                                    .background(statusDotColor)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
                         Text(
                             text = bgText,
-                            color = if (isStaleCgm) {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
+                            color = when {
+                                isStaleCgm -> MaterialTheme.colorScheme.onSurfaceVariant
+                                rangeDisplayMode == GlucoseRangeDisplayMode.COLORED_TEXT && latestBg != null ->
+                                    statusDotColor
+                                else -> MaterialTheme.colorScheme.onSurface
                             },
                             style = TextStyle(
                                 fontSize = 52.sp,
