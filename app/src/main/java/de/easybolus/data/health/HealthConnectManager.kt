@@ -5,6 +5,7 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.request.AggregateGroupByDurationRequest
 import androidx.health.connect.client.request.AggregateRequest
@@ -66,6 +67,31 @@ object HealthConnectManager {
         }
     }
 
+    private suspend inline fun <reified T : Record> readAllRecords(
+        client: HealthConnectClient,
+        timeRangeFilter: TimeRangeFilter,
+        maxPages: Int = 25
+    ): List<T> {
+        val result = mutableListOf<T>()
+        var pageToken: String? = null
+        var page = 0
+        do {
+            val response = client.readRecords(
+                ReadRecordsRequest(
+                    recordType = T::class,
+                    timeRangeFilter = timeRangeFilter,
+                    ascendingOrder = false,
+                    pageSize = 1000,
+                    pageToken = pageToken
+                )
+            )
+            result.addAll(response.records)
+            pageToken = response.pageToken
+            page++
+        } while (pageToken != null && page < maxPages)
+        return result
+    }
+
     suspend fun loadLast7DaysSnapshot(context: Context, nowMillis: Long = System.currentTimeMillis()): HealthConnectSnapshot {
         val status = checkStatus(context)
         if (status != HealthConnectStatus.AVAILABLE_GRANTED) {
@@ -77,16 +103,11 @@ object HealthConnectManager {
         val start7d = nowInstant.minus(Duration.ofDays(7))
         val start90m = nowInstant.minus(Duration.ofMinutes(90))
         val start3h = nowInstant.minus(Duration.ofHours(3))
+        val range7d = TimeRangeFilter.between(start7d, nowInstant)
 
-        // 1. Granulare Schritte der letzten 7 Tage lesen (verhindert gleichmäßige 24h-Verteilung über die Nacht)
+        // 1. Granulare Schritte der letzten 7 Tage vollständig über alle Seiten (pageToken) lesen
         val stepIntervals = runCatching {
-            val response = client.readRecords(
-                ReadRecordsRequest(
-                    recordType = StepsRecord::class,
-                    timeRangeFilter = TimeRangeFilter.between(start7d, nowInstant)
-                )
-            )
-            response.records.map { record ->
+            readAllRecords<StepsRecord>(client, range7d).map { record ->
                 ActivityBolusAdvisor.StepInterval(
                     startMillis = record.startTime.toEpochMilli(),
                     endMillis = record.endTime.toEpochMilli(),
@@ -98,15 +119,9 @@ object HealthConnectManager {
 
         val buckets = ActivityBolusAdvisor.bucketHourlySteps(stepIntervals)
 
-        // 2. Workouts der letzten 7 Tage
+        // 2. Workouts der letzten 7 Tage vollständig über alle Seiten lesen
         val workouts = runCatching {
-            val response = client.readRecords(
-                ReadRecordsRequest(
-                    recordType = ExerciseSessionRecord::class,
-                    timeRangeFilter = TimeRangeFilter.between(start7d, nowInstant)
-                )
-            )
-            response.records.map { record ->
+            readAllRecords<ExerciseSessionRecord>(client, range7d).map { record ->
                 val customTitle = record.title?.trim()?.takeIf { it.isNotEmpty() }
                 val label = customTitle ?: exerciseTypeLabel(context, record.exerciseType)
                 WorkoutMarker(
