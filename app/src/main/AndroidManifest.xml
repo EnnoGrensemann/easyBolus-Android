@@ -94,6 +94,11 @@
             </intent-filter>
         </receiver>
 
+        <!-- Bereinigt verwaiste Group-Summary-Benachrichtigungen beim Verwerfen -->
+        <receiver
+            android:name=".notification.NotificationGroupDismissReceiver"
+            android:exported="false" />
+
         <!-- FileProvider für CSV- & JSON-Export -->
         <provider
             android:name="androidx.core.content.FileProvider"

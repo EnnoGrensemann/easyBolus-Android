@@ -83,7 +83,7 @@ object BackupReminderScheduler {
 
     fun onBackupCompleted(context: Context, settings: UserSettings) {
         val appContext = context.applicationContext
-        NotificationManagerCompat.from(appContext).cancel(NOTIF_ID_BACKUP)
+        cancelBackupNotification(appContext)
         val now = System.currentTimeMillis()
         saveEnabledAt(appContext, now)
         if (settings.backupReminderEnabled) {
@@ -143,7 +143,7 @@ object BackupReminderScheduler {
         if (pi != null) {
             alarmManager.cancel(pi)
         }
-        NotificationManagerCompat.from(appContext).cancel(NOTIF_ID_BACKUP)
+        cancelBackupNotification(appContext)
     }
 
     private fun getEnabledAt(appContext: Context): Long =
@@ -164,6 +164,15 @@ object BackupReminderScheduler {
             .apply()
     }
 
+    private fun cancelBackupNotification(appContext: Context) {
+        EasyBolusNotifier.cancelWithGroupSummary(
+            context = appContext,
+            notificationId = NOTIF_ID_BACKUP,
+            groupKey = EasyBolusNotifier.GROUP_BACKUP,
+            summaryId = EasyBolusNotifier.NOTIF_ID_BACKUP_SUMMARY
+        )
+    }
+
     private fun showReminderNotification(context: Context, settings: UserSettings) {
         EasyBolusNotifier.ensureChannels(context)
         val hasPerm = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
@@ -179,6 +188,13 @@ object BackupReminderScheduler {
                 putExtra(EXTRA_OPEN_BACKUP_SETTINGS, true)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val deletePi = EasyBolusNotifier.createDismissPendingIntent(
+            context = context,
+            groupKey = EasyBolusNotifier.GROUP_BACKUP,
+            summaryId = EasyBolusNotifier.NOTIF_ID_BACKUP_SUMMARY,
+            notificationId = NOTIF_ID_BACKUP
         )
 
         val intervalLabel = when (settings.backupReminderIntervalDays) {
@@ -200,13 +216,27 @@ object BackupReminderScheduler {
             .setContentTitle(context.getString(R.string.notif_backup_title))
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setGroup("easybolus_group_backup")
+            .setGroup(EasyBolusNotifier.GROUP_BACKUP)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
             .setContentIntent(openBackupIntent)
+            .setDeleteIntent(deletePi)
             .build()
 
-        NotificationManagerCompat.from(context).notify(NOTIF_ID_BACKUP, notification)
+        val summaryNotification = EasyBolusNotifier.buildGroupSummaryNotification(
+            context = context,
+            channelId = EasyBolusNotifier.CHANNEL_BACKUP_REMINDER,
+            groupKey = EasyBolusNotifier.GROUP_BACKUP,
+            title = context.getString(R.string.notif_channel_backup),
+            smallIconRes = R.mipmap.ic_launcher,
+            priority = NotificationCompat.PRIORITY_DEFAULT,
+            autoCancel = true,
+            contentIntent = openBackupIntent
+        )
+
+        val nm = NotificationManagerCompat.from(context)
+        nm.notify(NOTIF_ID_BACKUP, notification)
+        nm.notify(EasyBolusNotifier.NOTIF_ID_BACKUP_SUMMARY, summaryNotification)
     }
 }
 

@@ -131,6 +131,7 @@ private fun EasyBolusRoot(
         val lifecycleObserver = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshHealthConnect()
+                de.easybolus.notification.EasyBolusNotifier.cleanupOrphanedSummaries(context)
             }
         }
         activity.addOnNewIntentListener(listener)

@@ -112,7 +112,7 @@ object BasalReminderScheduler {
 
     fun snooze30Min(context: Context) {
         val appContext = context.applicationContext
-        NotificationManagerCompat.from(appContext).cancel(NOTIF_ID_BASAL)
+        cancelBasalNotification(appContext)
         setRepeatCount(appContext, 0)
         val triggerAt = System.currentTimeMillis() + SNOOZE_MINUTES * 60_000L
         savePendingTrigger(appContext, triggerAt, isRepeat = false)
@@ -121,7 +121,7 @@ object BasalReminderScheduler {
 
     suspend fun confirmBasalNow(context: Context, customUnits: Double? = null) {
         val appContext = context.applicationContext
-        NotificationManagerCompat.from(appContext).cancel(NOTIF_ID_BASAL)
+        cancelBasalNotification(appContext)
         cancelPendingAlarm(appContext)
         clearPendingTrigger(appContext)
         setRepeatCount(appContext, 0)
@@ -147,7 +147,7 @@ object BasalReminderScheduler {
 
     suspend fun dismissToday(context: Context) {
         val appContext = context.applicationContext
-        NotificationManagerCompat.from(appContext).cancel(NOTIF_ID_BASAL)
+        cancelBasalNotification(appContext)
         cancelPendingAlarm(appContext)
         clearPendingTrigger(appContext)
         setRepeatCount(appContext, 0)
@@ -157,7 +157,7 @@ object BasalReminderScheduler {
 
     fun cancelTodayIfManualBasalLogged(context: Context) {
         val appContext = context.applicationContext
-        NotificationManagerCompat.from(appContext).cancel(NOTIF_ID_BASAL)
+        cancelBasalNotification(appContext)
         cancelPendingAlarm(appContext)
         clearPendingTrigger(appContext)
         setRepeatCount(appContext, 0)
@@ -179,7 +179,7 @@ object BasalReminderScheduler {
         }
 
         if (hasBasalLoggedToday(appContext)) {
-            NotificationManagerCompat.from(appContext).cancel(NOTIF_ID_BASAL)
+            cancelBasalNotification(appContext)
             setRepeatCount(appContext, 0)
             scheduleNext(appContext, settings, skipToday = true)
             return
@@ -254,7 +254,7 @@ object BasalReminderScheduler {
         cancelPendingAlarm(appContext)
         clearPendingTrigger(appContext)
         setRepeatCount(appContext, 0)
-        NotificationManagerCompat.from(appContext).cancel(NOTIF_ID_BASAL)
+        cancelBasalNotification(appContext)
     }
 
     private fun savePendingTrigger(appContext: Context, triggerAtMillis: Long, isRepeat: Boolean) {
@@ -290,6 +290,15 @@ object BasalReminderScheduler {
             .edit()
             .putInt(KEY_REPEAT_COUNT, count)
             .apply()
+    }
+
+    private fun cancelBasalNotification(appContext: Context) {
+        EasyBolusNotifier.cancelWithGroupSummary(
+            context = appContext,
+            notificationId = NOTIF_ID_BASAL,
+            groupKey = EasyBolusNotifier.GROUP_BASAL,
+            summaryId = EasyBolusNotifier.NOTIF_ID_BASAL_SUMMARY
+        )
     }
 
     private fun showReminderNotification(context: Context, defaultBasalUnits: Double) {
@@ -344,6 +353,13 @@ object BasalReminderScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val deletePi = EasyBolusNotifier.createDismissPendingIntent(
+            context = context,
+            groupKey = EasyBolusNotifier.GROUP_BASAL,
+            summaryId = EasyBolusNotifier.NOTIF_ID_BASAL_SUMMARY,
+            notificationId = NOTIF_ID_BASAL
+        )
+
         val title = if (defaultBasalUnits > 0.0) {
             context.getString(R.string.notif_basal_title_fmt, doseText)
         } else {
@@ -356,16 +372,29 @@ object BasalReminderScheduler {
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setGroup("easybolus_group_basal")
+            .setGroup(EasyBolusNotifier.GROUP_BASAL)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(false)
             .setContentIntent(openAppIntent)
+            .setDeleteIntent(deletePi)
             .addAction(0, context.getString(R.string.notif_split_action_confirm), confirmIntent)
             .addAction(0, context.getString(R.string.notif_split_action_snooze), snoozeIntent)
             .addAction(0, context.getString(R.string.notif_split_action_dismiss), dismissIntent)
             .build()
 
-        NotificationManagerCompat.from(context).notify(NOTIF_ID_BASAL, notification)
+        val summaryNotification = EasyBolusNotifier.buildGroupSummaryNotification(
+            context = context,
+            channelId = EasyBolusNotifier.CHANNEL_BASAL_REMINDER,
+            groupKey = EasyBolusNotifier.GROUP_BASAL,
+            title = context.getString(R.string.notif_channel_basal),
+            smallIconRes = R.mipmap.ic_launcher,
+            priority = NotificationCompat.PRIORITY_HIGH,
+            contentIntent = openAppIntent
+        )
+
+        val nm = NotificationManagerCompat.from(context)
+        nm.notify(NOTIF_ID_BASAL, notification)
+        nm.notify(EasyBolusNotifier.NOTIF_ID_BASAL_SUMMARY, summaryNotification)
     }
 }
 

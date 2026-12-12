@@ -147,14 +147,14 @@ object SplitBolusScheduler {
             dueAtMillis = System.currentTimeMillis() + SNOOZE_MINUTES * 60_000L
         )
         PendingSplitStore.save(appContext, updated)
-        NotificationManagerCompat.from(appContext).cancel(splitId)
+        cancelSplitNotification(appContext, splitId)
         scheduleAlarm(appContext, updated)
     }
 
     suspend fun confirmSplitNow(context: Context, splitId: Int, customUnits: Double? = null) {
         val appContext = context.applicationContext
         val split = PendingSplitStore.getById(appContext, splitId)
-        NotificationManagerCompat.from(appContext).cancel(splitId)
+        cancelSplitNotification(appContext, splitId)
         if (split == null) return
 
         val finalUnits = (customUnits ?: split.part2Units).coerceAtLeast(0.0)
@@ -217,7 +217,16 @@ object SplitBolusScheduler {
             alarmManager.cancel(pi)
         }
         PendingSplitStore.remove(appContext, splitId)
-        NotificationManagerCompat.from(appContext).cancel(splitId)
+        cancelSplitNotification(appContext, splitId)
+    }
+
+    fun cancelSplitNotification(context: Context, splitId: Int) {
+        EasyBolusNotifier.cancelWithGroupSummary(
+            context = context,
+            notificationId = splitId,
+            groupKey = EasyBolusNotifier.GROUP_BOLUS,
+            summaryId = EasyBolusNotifier.NOTIF_ID_SPLIT_SUMMARY
+        )
     }
 }
 
@@ -250,7 +259,7 @@ class SplitBolusReceiver : BroadcastReceiver() {
             }
             SplitBolusScheduler.ACTION_DISMISS_SPLIT -> {
                 PendingSplitStore.remove(context, splitId)
-                NotificationManagerCompat.from(context).cancel(splitId)
+                SplitBolusScheduler.cancelSplitNotification(context, splitId)
             }
         }
     }
@@ -309,6 +318,13 @@ class SplitBolusReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val deletePi = EasyBolusNotifier.createDismissPendingIntent(
+            context = context,
+            groupKey = EasyBolusNotifier.GROUP_BOLUS,
+            summaryId = EasyBolusNotifier.NOTIF_ID_SPLIT_SUMMARY,
+            notificationId = split.id
+        )
+
         val title = context.getString(R.string.notif_split_title, part2Text)
         val body = if (!split.note.isNullOrBlank()) {
             context.getString(R.string.notif_split_body_note, totalText, dueText, split.note)
@@ -321,15 +337,28 @@ class SplitBolusReceiver : BroadcastReceiver() {
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setGroup("easybolus_group_split_${split.id}")
+            .setGroup(EasyBolusNotifier.GROUP_BOLUS)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(false)
             .setContentIntent(openAppIntent)
+            .setDeleteIntent(deletePi)
             .addAction(0, context.getString(R.string.notif_split_action_confirm), confirmIntent)
             .addAction(0, context.getString(R.string.notif_split_action_snooze), snoozeIntent)
             .addAction(0, context.getString(R.string.notif_split_action_dismiss), dismissIntent)
             .build()
 
-        NotificationManagerCompat.from(context).notify(split.id, notification)
+        val summaryNotification = EasyBolusNotifier.buildGroupSummaryNotification(
+            context = context,
+            channelId = EasyBolusNotifier.CHANNEL_SPLIT_REMINDER,
+            groupKey = EasyBolusNotifier.GROUP_BOLUS,
+            title = context.getString(R.string.notif_channel_split),
+            smallIconRes = R.mipmap.ic_launcher,
+            priority = NotificationCompat.PRIORITY_HIGH,
+            contentIntent = openAppIntent
+        )
+
+        val nm = NotificationManagerCompat.from(context)
+        nm.notify(split.id, notification)
+        nm.notify(EasyBolusNotifier.NOTIF_ID_SPLIT_SUMMARY, summaryNotification)
     }
 }
