@@ -30,7 +30,8 @@ data class TargetRangePrediction(
     val minutesToBoundary: Int? = null,
     val boundaryTimeMillis: Long? = null,
     val boundaryMgDl: Int? = null,
-    val ratePerMinMgDl: Double? = null
+    val ratePerMinMgDl: Double? = null,
+    val coveredByActiveTherapy: Boolean = false
 )
 
 object TargetRangePredictor {
@@ -46,7 +47,11 @@ object TargetRangePredictor {
         targetMinMgDl: Int,
         targetMaxMgDl: Int,
         nowMillis: Long,
-        isStaleCgm: Boolean = false
+        isStaleCgm: Boolean = false,
+        currentIob: Double = 0.0,
+        currentCob: Double = 0.0,
+        isf: Double = 40.0,
+        carbRatio: Double = 10.0
     ): TargetRangePrediction {
         if (isStaleCgm || readings.isEmpty()) {
             return TargetRangePrediction(PredictionStatus.UNKNOWN, PredictionKind.NO_DATA)
@@ -81,6 +86,8 @@ object TargetRangePredictor {
 
         val ratePerMin = computeLinearSlopeMgDlPerMin(recent)
         val currentBg = latest.mgDl.toDouble()
+        val safeCarbRatio = carbRatio.coerceAtLeast(1.0)
+        val projectedNetBg = currentBg - (currentIob * isf) + ((currentCob / safeCarbRatio) * isf)
 
         return when {
             currentBg > targetMaxMgDl -> {
@@ -147,13 +154,15 @@ object TargetRangePredictor {
                     ratePerMin >= RATE_THRESHOLD_MG_DL_PER_MIN -> {
                         val mins = ((targetMaxMgDl - currentBg) / ratePerMin).roundToInt().coerceAtLeast(1)
                         if (mins <= MAX_FORECAST_MINUTES) {
+                            val covered = currentIob >= 0.3 && projectedNetBg <= targetMaxMgDl
                             TargetRangePrediction(
-                                status = PredictionStatus.WARNING_HIGH,
+                                status = if (covered) PredictionStatus.OK else PredictionStatus.WARNING_HIGH,
                                 kind = PredictionKind.LEAVING_HIGH,
                                 minutesToBoundary = mins,
                                 boundaryTimeMillis = latest.timestampMillis + mins * 60_000L,
                                 boundaryMgDl = targetMaxMgDl,
-                                ratePerMinMgDl = ratePerMin
+                                ratePerMinMgDl = ratePerMin,
+                                coveredByActiveTherapy = covered
                             )
                         } else {
                             TargetRangePrediction(
@@ -166,13 +175,15 @@ object TargetRangePredictor {
                     ratePerMin <= -RATE_THRESHOLD_MG_DL_PER_MIN -> {
                         val mins = ((currentBg - targetMinMgDl) / -ratePerMin).roundToInt().coerceAtLeast(1)
                         if (mins <= MAX_FORECAST_MINUTES) {
+                            val covered = currentCob >= 5.0 && projectedNetBg >= targetMinMgDl
                             TargetRangePrediction(
-                                status = PredictionStatus.WARNING_LOW,
+                                status = if (covered) PredictionStatus.OK else PredictionStatus.WARNING_LOW,
                                 kind = PredictionKind.LEAVING_LOW,
                                 minutesToBoundary = mins,
                                 boundaryTimeMillis = latest.timestampMillis + mins * 60_000L,
                                 boundaryMgDl = targetMinMgDl,
-                                ratePerMinMgDl = ratePerMin
+                                ratePerMinMgDl = ratePerMin,
+                                coveredByActiveTherapy = covered
                             )
                         } else {
                             TargetRangePrediction(

@@ -228,7 +228,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             targetMinMgDl = settings.targetRangeMin,
             targetMaxMgDl = settings.targetRangeMax,
             nowMillis = now,
-            isStaleCgm = isStaleCgm
+            isStaleCgm = isStaleCgm,
+            currentIob = currentIob,
+            currentCob = currentCob,
+            isf = settings.isf,
+            carbRatio = settings.carbRatio
         )
 
         HomeUiState(

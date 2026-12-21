@@ -84,4 +84,28 @@ class TargetRangePredictorTest {
         assertEquals(PredictionStatus.UNKNOWN, pred.status)
         assertEquals(PredictionKind.NO_DATA, pred.kind)
     }
+
+    @Test
+    fun `falling trend covered by active carbs returns OK with covered flag`() {
+        val now = 1_700_000_000_000L
+        val readings = listOf(
+            reading(15, 130, now),
+            reading(10, 124, now),
+            reading(5, 117, now),
+            reading(0, 111, now)
+        )
+        val pred = TargetRangePredictor.predict(
+            readings = readings,
+            targetMinMgDl = 70,
+            targetMaxMgDl = 180,
+            nowMillis = now,
+            currentIob = 2.0,
+            currentCob = 29.4,
+            isf = 40.0,
+            carbRatio = 10.0
+        )
+        assertEquals(PredictionStatus.OK, pred.status)
+        assertEquals(PredictionKind.LEAVING_LOW, pred.kind)
+        assertEquals(true, pred.coveredByActiveTherapy)
+    }
 }

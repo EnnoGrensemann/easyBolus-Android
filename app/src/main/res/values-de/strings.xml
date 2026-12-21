@@ -377,8 +377,10 @@
     <string name="update_permission_needed">Bitte erlaube die Installation aus dieser Quelle und tippe erneut auf „Installieren“.</string>
     <string name="pred_no_data">Keine aktuelle Prognose (zu wenig Messwerte)</string>
     <string name="pred_stable_in_range">Stabil im Zielbereich – alles passt</string>
-    <string name="pred_leaving_high">Zielbereich (&gt; %1$s) in ~%2$d Min. (%3$s) verlassen</string>
-    <string name="pred_leaving_low">Zielbereich (&lt; %1$s) in ~%2$d Min. (%3$s) unterschritten</string>
+    <string name="pred_leaving_high">Bei aktuellem Trend &gt; %1$s gegen %3$s (~%2$d Min.)</string>
+    <string name="pred_leaving_low">Bei aktuellem Trend &lt; %1$s gegen %3$s (~%2$d Min.)</string>
+    <string name="pred_leaving_high_covered">Trend &gt; %1$s gegen %3$s (~%2$d Min.) – aktives Insulin wirkt</string>
+    <string name="pred_leaving_low_covered">Trend &lt; %1$s gegen %3$s (~%2$d Min.) – aktive KH wirken</string>
     <string name="pred_staying_in_range_rising">Leicht steigend – Zielbereich bleibt stabil (&gt; 3 Std.)</string>
     <string name="pred_staying_in_range_falling">Leicht fallend – Zielbereich bleibt stabil (&gt; 3 Std.)</string>
     <string name="pred_reaching_from_high">Zielbereich (≤ %1$s) in ~%2$d Min. (%3$s) erreicht</string>

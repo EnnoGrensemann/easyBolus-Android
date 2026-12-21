@@ -564,13 +564,15 @@ private fun PredictionBanner(
         PredictionKind.NO_DATA -> stringResource(R.string.pred_no_data)
         PredictionKind.STABLE_IN_RANGE -> stringResource(R.string.pred_stable_in_range)
         PredictionKind.LEAVING_HIGH -> stringResource(
-            R.string.pred_leaving_high,
+            if (prediction.coveredByActiveTherapy) R.string.pred_leaving_high_covered
+            else R.string.pred_leaving_high,
             boundaryText,
             prediction.minutesToBoundary ?: 0,
             timeStr
         )
         PredictionKind.LEAVING_LOW -> stringResource(
-            R.string.pred_leaving_low,
+            if (prediction.coveredByActiveTherapy) R.string.pred_leaving_low_covered
+            else R.string.pred_leaving_low,
             boundaryText,
             prediction.minutesToBoundary ?: 0,
             timeStr
@@ -593,15 +595,19 @@ private fun PredictionBanner(
         PredictionKind.STAYING_BELOW -> stringResource(R.string.pred_staying_below, rangeText)
     }
 
+    val isImminentLow = prediction.kind == PredictionKind.LEAVING_LOW &&
+        !prediction.coveredByActiveTherapy &&
+        (prediction.minutesToBoundary ?: Int.MAX_VALUE) <= 15
+
     val (accentColor, icon) = when (prediction.status) {
         PredictionStatus.OK -> BgInRangeGreen to Icons.Default.CheckCircle
-        PredictionStatus.WARNING_HIGH -> BgHighOrange to Icons.Default.Warning
-        PredictionStatus.WARNING_LOW -> BgLowRed to Icons.Default.Warning
+        PredictionStatus.WARNING_HIGH -> BgHighOrange to Icons.Default.Info
+        PredictionStatus.WARNING_LOW -> BgLowRed to if (isImminentLow) Icons.Default.Warning else Icons.Default.Info
         PredictionStatus.UNKNOWN -> MaterialTheme.colorScheme.onSurfaceVariant to Icons.Default.Info
     }
 
     Surface(
-        color = accentColor.copy(alpha = 0.12f),
+        color = accentColor.copy(alpha = 0.09f),
         shape = RoundedCornerShape(10.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -622,9 +628,7 @@ private fun PredictionBanner(
                 text = text,
                 color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 12.sp,
-                fontWeight = if (prediction.status == PredictionStatus.WARNING_HIGH ||
-                    prediction.status == PredictionStatus.WARNING_LOW
-                ) FontWeight.SemiBold else FontWeight.Medium,
+                fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f)
             )
         }
