@@ -532,14 +532,21 @@ private fun StatsSummaryCard(
                 }
             }
 
-            // Prognose zum Verlassen / Erreichen des Zielbereichs
-            PredictionBanner(
-                prediction = prediction,
-                unit = unit,
-                targetMinMgDl = settings.targetRangeMin,
-                targetMaxMgDl = settings.targetRangeMax,
-                locale = locale
-            )
+            // Prognose nur anzeigen, wenn Handlungsbedarf/Abweichung vorliegt (nicht bei "alles passt")
+            val shouldShowPrediction = prediction.kind != PredictionKind.NO_DATA &&
+                prediction.kind != PredictionKind.STABLE_IN_RANGE &&
+                prediction.kind != PredictionKind.STAYING_IN_RANGE_RISING &&
+                prediction.kind != PredictionKind.STAYING_IN_RANGE_FALLING &&
+                !prediction.coveredByActiveTherapy
+            if (shouldShowPrediction) {
+                PredictionBanner(
+                    prediction = prediction,
+                    unit = unit,
+                    targetMinMgDl = settings.targetRangeMin,
+                    targetMaxMgDl = settings.targetRangeMax,
+                    locale = locale
+                )
+            }
         }
     }
 }

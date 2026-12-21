@@ -1,3 +1,2 @@
-- Zielbereichs-Prognose verfeinert: 15-Minuten-Fenster mit 8-Minuten-Tendenzbestätigung
-- Prognose-Hinweis erscheint nur noch bei Ausreißern innerhalb der nächsten 60 Minuten
-- Beruhigte Anzeige, wenn aktives Insulin (IOB) oder aktive Kohlenhydrate (COB) den Trend abdecken
+- Prognose-Hinweis auf dem Dashboard wird ausgeblendet, sobald alles im Zielbereich stabil bzw. durch aktives IOB/COB abgedeckt ist
+- Hinweis erscheint nur noch, wenn der Glukosewert voraussichtlich aus dem Zielbereich läuft oder außerhalb liegt
