@@ -648,7 +648,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 onResult(false, 0, 0)
                 return@launch
             }
-            payload.settings?.let { settingsRepo.updateSettings(it) }
+            payload.settings?.let { importedSettings ->
+                settingsRepo.updateSettings(importedSettings)
+                de.easybolus.notification.BasalReminderScheduler.scheduleNext(
+                    context = getApplication(),
+                    settings = importedSettings,
+                    skipToday = false
+                )
+                de.easybolus.notification.BackupReminderScheduler.scheduleNext(
+                    context = getApplication(),
+                    settings = importedSettings
+                )
+                de.easybolus.notification.SensorExpiryScheduler.scheduleNext(
+                    context = getApplication(),
+                    settings = importedSettings
+                )
+            }
             val diff = de.easybolus.domain.BackupMerger.computeDiff(
                 existingReadings = dao.getAllGlucoseReadings(),
                 existingEntries = dao.getAllDiaryEntries(),

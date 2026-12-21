@@ -1,4 +1,3 @@
-- Sensor-Laufzeit & Ablauf-Erinnerung: Endzeit wird automatisch aus der Juggluco-Startzeit berechnet (Standard: 14 Tage, frei einstellbar)
-- Vorwarnung vor Sensor-Ablauf wählbar (Aus, 1, 3, 6, 12, 24 oder 48 Std.) plus Benachrichtigung bei Ablauf
-- Dashboard zeigt die verbleibende Sensorzeit kompakt über dem TIR-Balken an
-- App-Update-Bereich in eine eigene Einstellungs-Unterkategorie verschoben
+- JSON-Backup (Export & Import) enthält nun alle 35 Einstellungen inkl. Basal-Zeitplan, Health Connect, Sensor-Laufzeit, Backup-Erinnerung und Zielbereich-Anzeige
+- Beim Import eines Voll-Backups werden alle Erinnerungs-Timer (Basal, Backup, Sensor-Ablauf) automatisch neu geplant
+- Änderungen in den Einstellungs-Kategorien werden beim Zurück-Tippen automatisch gespeichert

@@ -4,11 +4,15 @@ import de.easybolus.data.local.DiaryEntryEntity
 import de.easybolus.data.local.DiaryEntryType
 import de.easybolus.data.local.GlucoseReadingEntity
 import de.easybolus.data.local.TrendArrow
+import de.easybolus.data.settings.ActivityChartMode
+import de.easybolus.data.settings.BasalDaySchedule
 import de.easybolus.data.settings.CarbFactorMode
+import de.easybolus.data.settings.GlucoseRangeDisplayMode
 import de.easybolus.data.settings.GlucoseUnit
 import de.easybolus.data.settings.InsulinType
 import de.easybolus.data.settings.ThemeMode
 import de.easybolus.data.settings.UserSettings
+import de.easybolus.data.settings.defaultBasalReminderSchedule
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -156,6 +160,19 @@ object BackupManager {
         put("insulinType", s.insulinType.name)
         put("penStepSize", s.penStepSize)
         put("defaultBasalUnits", s.defaultBasalUnits)
+        put("basalReminderEnabled", s.basalReminderEnabled)
+        val basalScheduleObj = JSONObject()
+        s.basalReminderSchedule.forEach { (day, sched) ->
+            basalScheduleObj.put(
+                day.toString(),
+                JSONObject().apply {
+                    put("enabled", sched.enabled)
+                    put("hour", sched.hour)
+                    put("minute", sched.minute)
+                }
+            )
+        }
+        put("basalReminderSchedule", basalScheduleObj)
         put("carbAbsorptionHours", s.carbAbsorptionHours)
         put("themeMode", s.themeMode.name)
         put("glucoseUnit", s.glucoseUnit.name)
@@ -166,6 +183,17 @@ object BackupManager {
         put("correctionAlertWaitMinutes", s.correctionAlertWaitMinutes)
         put("widgetTransparencyPercent", s.widgetTransparencyPercent)
         put("defaultSplitPart1Percent", s.defaultSplitPart1Percent)
+        put("healthConnectEnabled", s.healthConnectEnabled)
+        put("activityLightReductionPercent", s.activityLightReductionPercent)
+        put("activityIntenseReductionPercent", s.activityIntenseReductionPercent)
+        put("activityChartMode", s.activityChartMode.name)
+        put("glucoseRangeDisplayMode", s.glucoseRangeDisplayMode.name)
+        put("backupReminderEnabled", s.backupReminderEnabled)
+        put("backupReminderIntervalDays", s.backupReminderIntervalDays)
+        put("lastBackupTimestampMillis", s.lastBackupTimestampMillis)
+        put("sensorDurationDays", s.sensorDurationDays)
+        put("sensorExpiryWarnHours", s.sensorExpiryWarnHours)
+        put("sensorStartedAtMillis", s.sensorStartedAtMillis)
     }
 
     private fun jsonToSettings(obj: JSONObject): UserSettings {
@@ -176,33 +204,60 @@ object BackupManager {
         } else {
             List(24) { baseCarbRatio }
         }
+        val basalSchedule = defaultBasalReminderSchedule().toMutableMap()
+        val basalScheduleObj = obj.optJSONObject("basalReminderSchedule")
+        if (basalScheduleObj != null) {
+            for (day in 1..7) {
+                val dayObj = basalScheduleObj.optJSONObject(day.toString()) ?: continue
+                basalSchedule[day] = BasalDaySchedule(
+                    enabled = dayObj.optBoolean("enabled", true),
+                    hour = dayObj.optInt("hour", 7).coerceIn(0, 23),
+                    minute = dayObj.optInt("minute", 0).coerceIn(0, 59)
+                )
+            }
+        }
         return UserSettings(
             carbRatio = baseCarbRatio,
             carbFactorMode = CarbFactorMode.entries.firstOrNull { it.name == obj.optString("carbFactorMode") }
-                ?: CarbFactorMode.GRAMS_PER_IE,
+                ?: CarbFactorMode.IE_PER_10G,
             useHourlyCarbRatio = obj.optBoolean("useHourlyCarbRatio", false),
             hourlyCarbRatios = hourlyList,
             isf = obj.optDouble("isf", 40.0).coerceAtLeast(1.0),
             targetBg = obj.optInt("targetBg", 100).coerceIn(60, 200),
-            targetRangeMin = obj.optInt("targetRangeMin", 80).coerceIn(50, 140),
+            targetRangeMin = obj.optInt("targetRangeMin", 70).coerceIn(50, 140),
             targetRangeMax = obj.optInt("targetRangeMax", 180).coerceIn(120, 300),
             diaHours = obj.optDouble("diaHours", 4.0).coerceIn(2.0, 8.0),
             insulinType = InsulinType.entries.firstOrNull { it.name == obj.optString("insulinType") }
                 ?: InsulinType.RAPID,
             penStepSize = if (obj.optDouble("penStepSize", 0.5) >= 1.0) 1.0 else 0.5,
             defaultBasalUnits = obj.optDouble("defaultBasalUnits", 0.0).coerceIn(0.0, 200.0),
+            basalReminderEnabled = obj.optBoolean("basalReminderEnabled", false),
+            basalReminderSchedule = basalSchedule,
             carbAbsorptionHours = obj.optDouble("carbAbsorptionHours", 3.0).coerceIn(1.0, 6.0),
             themeMode = ThemeMode.entries.firstOrNull { it.name == obj.optString("themeMode") }
                 ?: ThemeMode.SYSTEM,
             glucoseUnit = GlucoseUnit.entries.firstOrNull { it.name == obj.optString("glucoseUnit") }
                 ?: GlucoseUnit.MG_DL,
             jugglucoEnabled = obj.optBoolean("jugglucoEnabled", true),
-            persistentNotificationEnabled = obj.optBoolean("persistentNotificationEnabled", false),
+            persistentNotificationEnabled = obj.optBoolean("persistentNotificationEnabled", true),
             correctionAlertEnabled = obj.optBoolean("correctionAlertEnabled", false),
             correctionAlertMinUnits = obj.optDouble("correctionAlertMinUnits", 1.5).coerceIn(0.5, 20.0),
             correctionAlertWaitMinutes = obj.optInt("correctionAlertWaitMinutes", 20).coerceIn(1, 180),
             widgetTransparencyPercent = obj.optInt("widgetTransparencyPercent", 0).coerceIn(0, 100),
-            defaultSplitPart1Percent = obj.optInt("defaultSplitPart1Percent", 60).coerceIn(10, 90)
+            defaultSplitPart1Percent = obj.optInt("defaultSplitPart1Percent", 60).coerceIn(10, 90),
+            healthConnectEnabled = obj.optBoolean("healthConnectEnabled", false),
+            activityLightReductionPercent = obj.optInt("activityLightReductionPercent", 15).coerceIn(5, 50),
+            activityIntenseReductionPercent = obj.optInt("activityIntenseReductionPercent", 30).coerceIn(10, 60),
+            activityChartMode = ActivityChartMode.entries.firstOrNull { it.name == obj.optString("activityChartMode") }
+                ?: ActivityChartMode.SEPARATE,
+            glucoseRangeDisplayMode = GlucoseRangeDisplayMode.entries.firstOrNull { it.name == obj.optString("glucoseRangeDisplayMode") }
+                ?: GlucoseRangeDisplayMode.COLOR_DOT,
+            backupReminderEnabled = obj.optBoolean("backupReminderEnabled", false),
+            backupReminderIntervalDays = obj.optInt("backupReminderIntervalDays", 7).coerceIn(1, 90),
+            lastBackupTimestampMillis = obj.optLong("lastBackupTimestampMillis", 0L).coerceAtLeast(0L),
+            sensorDurationDays = obj.optInt("sensorDurationDays", 14).coerceIn(1, 30),
+            sensorExpiryWarnHours = obj.optInt("sensorExpiryWarnHours", 24).coerceIn(0, 72),
+            sensorStartedAtMillis = obj.optLong("sensorStartedAtMillis", 0L).coerceAtLeast(0L)
         )
     }
 }

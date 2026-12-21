@@ -152,8 +152,14 @@ fun SettingsScreen(
 
     var activeCategory by remember(initialCategory) { mutableStateOf(initialCategory) }
 
+    fun isEditableCategory(cat: SettingsCategory?): Boolean =
+        cat != null && cat != SettingsCategory.BACKUP && cat != SettingsCategory.NERDS && cat != SettingsCategory.UPDATE
+
     BackHandler {
         if (activeCategory != null) {
+            if (isEditableCategory(activeCategory)) {
+                onSaveSettings(buildCurrentSettings())
+            }
             activeCategory = null
         } else {
             onBack()
@@ -493,7 +499,14 @@ fun SettingsScreen(
         ) {
             IconButton(
                 onClick = {
-                    if (activeCategory != null) activeCategory = null else onBack()
+                    if (activeCategory != null) {
+                        if (isEditableCategory(activeCategory)) {
+                            onSaveSettings(buildCurrentSettings())
+                        }
+                        activeCategory = null
+                    } else {
+                        onBack()
+                    }
                 }
             ) {
                 Icon(
