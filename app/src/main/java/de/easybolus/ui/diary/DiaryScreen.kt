@@ -158,7 +158,7 @@ fun DiaryScreen(
                     onClick = { activeFilter = null },
                     label = { Text(stringResource(R.string.filter_all)) }
                 )
-                DiaryEntryType.entries.forEach { type ->
+                DiaryEntryType.entries.filter { it != DiaryEntryType.NOTE }.forEach { type ->
                     FilterChip(
                         selected = activeFilter == type,
                         onClick = { activeFilter = if (activeFilter == type) null else type },

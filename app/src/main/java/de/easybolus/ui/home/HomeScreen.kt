@@ -428,7 +428,7 @@ private fun StatsSummaryCard(
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Kopfzeile: TIR-Prozentwerte links + Umschalter (Heute / 24h) rechts, ohne "Statistik"-Überschrift
+            // Kopfzeile: Umschalter (Heute / 24h) rechts, ohne "Statistik"-Überschrift
             val lowPct = stats.timeBelowPercent ?: 0.0
             val inPct = stats.timeInRangePercent ?: 0.0
             val highPct = stats.timeAbovePercent ?: 0.0
@@ -436,15 +436,9 @@ private fun StatsSummaryCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TirLegendLabel(
-                    dotColor = BgInRangeGreen,
-                    text = if (hasReadings) stringResource(R.string.stat_tir, inPct.roundToInt())
-                    else stringResource(R.string.stat_tir_empty),
-                    bold = true
-                )
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     listOf(StatsPeriod.TODAY, StatsPeriod.HOURS_24).forEach { period ->
                         val active = period == selectedPeriod
@@ -522,6 +516,12 @@ private fun StatsSummaryCard(
                         text = if (hasReadings) stringResource(R.string.stat_low, lowPct.roundToInt())
                         else stringResource(R.string.stat_low_empty),
                         bold = false
+                    )
+                    TirLegendLabel(
+                        dotColor = BgInRangeGreen,
+                        text = if (hasReadings) stringResource(R.string.stat_tir, inPct.roundToInt())
+                        else stringResource(R.string.stat_tir_empty),
+                        bold = true
                     )
                     TirLegendLabel(
                         dotColor = BgHighOrange,

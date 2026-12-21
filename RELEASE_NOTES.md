@@ -1,2 +1,2 @@
-- Prognose-Hinweis auf dem Dashboard wird ausgeblendet, sobald alles im Zielbereich stabil bzw. durch aktives IOB/COB abgedeckt ist
-- Hinweis erscheint nur noch, wenn der Glukosewert voraussichtlich aus dem Zielbereich läuft oder außerhalb liegt
+- Dashboard: Anzeige „TIR XX%“ wieder mittig unter dem Zielbereichs-Balken platziert
+- Tagebuch: Filter-Chip „Notiz“ aus der Filterleiste entfernt
