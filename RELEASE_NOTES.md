@@ -1,0 +1,3 @@
+- Zielbereichs-Prognose verfeinert: 15-Minuten-Fenster mit 8-Minuten-Tendenzbestätigung
+- Prognose-Hinweis erscheint nur noch bei Ausreißern innerhalb der nächsten 60 Minuten
+- Beruhigte Anzeige, wenn aktives Insulin (IOB) oder aktive Kohlenhydrate (COB) den Trend abdecken

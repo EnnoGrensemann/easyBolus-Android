@@ -60,16 +60,22 @@ jobs:
           name: easyBOLUS-apk
           path: ${{ runner.temp }}/easyBOLUS.apk
 
-      - name: Read app versionName
+      - name: Read app versionName & release notes
         id: version
         run: |
           VERSION_NAME=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
           echo "name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          if [ -s RELEASE_NOTES.md ]; then
+            cp RELEASE_NOTES.md "${{ runner.temp }}/release_notes.txt"
+          else
+            git log -1 --pretty=%B > "${{ runner.temp }}/release_notes.txt"
+          fi
 
       - name: Publish GitHub Release (für Obtainium)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.version.outputs.name }}
           name: easyBOLUS v${{ steps.version.outputs.name }}
+          body_path: ${{ runner.temp }}/release_notes.txt
           make_latest: true
           files: ${{ runner.temp }}/easyBOLUS.apk
