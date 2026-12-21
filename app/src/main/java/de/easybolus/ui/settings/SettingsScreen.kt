@@ -1682,6 +1682,7 @@ fun SettingsScreen(
 
                     SettingsCategory.NERDS -> {
                         val timeFmt = remember { SimpleDateFormat("dd.MM. HH:mm:ss", locale) }
+                        val shortDateFmt = remember { SimpleDateFormat("dd.MM. HH:mm", locale) }
                         val copiedToast = stringResource(R.string.settings_nerds_copied)
 
                         SettingsDetailCard {
@@ -1736,38 +1737,113 @@ fun SettingsScreen(
                                 )
                             }
                         } else {
-                            jugglucoRawLog.forEach { entry ->
-                                SettingsDetailCard {
-                                    Text(
-                                        text = "${timeFmt.format(Date(entry.receivedAtMillis))} · ${entry.action}",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontFamily = FontFamily.Monospace,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                    if (entry.extras.isEmpty()) {
-                                        Text(
-                                            text = "(keine Extras)",
-                                            fontSize = 11.sp,
-                                            fontFamily = FontFamily.Monospace,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    } else {
-                                        Column(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                                .padding(8.dp),
-                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                            jugglucoRawLog.forEachIndexed { index, entry ->
+                                val entryKey = "${entry.receivedAtMillis}_${entry.action}_$index"
+                                var showRaw by remember(entryKey) { mutableStateOf(false) }
+
+                                val bgMgDl = (entry.extras["com.eveningoutpost.dexdrip.Extras.BgEstimate"]
+                                    ?: entry.extras["glucosemgdl"]
+                                    ?: entry.extras["glucose"])?.toDoubleOrNull()?.roundToInt()
+                                val bgDisplay = bgMgDl?.let {
+                                    "${GlucoseFormatter.formatValue(it, glucoseUnit, locale)} ${GlucoseFormatter.unitLabel(glucoseUnit)}"
+                                } ?: "--"
+                                val slopeName = entry.extras["com.eveningoutpost.dexdrip.Extras.BgSlopeName"]
+                                    ?.takeIf { it.isNotBlank() }
+                                val ratePerMin = entry.extras["rate"]?.toDoubleOrNull()
+                                    ?: entry.extras["com.eveningoutpost.dexdrip.Extras.BgSlope"]?.toDoubleOrNull()?.let { it * 60_000.0 }
+                                val rateDisplay = ratePerMin?.let {
+                                    String.format(locale, "%+.2f/min", it)
+                                }
+                                val sourceInfo = entry.extras["com.eveningoutpost.dexdrip.Extras.SourceInfo"]
+                                    ?.takeIf { it.isNotBlank() }
+                                    ?: if (entry.action == "glucodata.Minute") "GlucoData" else "xDrip"
+                                val sensorStartMs = entry.extras["com.eveningoutpost.dexdrip.Extras.SensorStartedAt"]
+                                    ?.toLongOrNull()
+
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surface,
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            entry.extras.forEach { (k, v) ->
+                                            Column(modifier = Modifier.weight(1f)) {
                                                 Text(
-                                                    text = "$k = $v",
+                                                    text = "${timeFmt.format(Date(entry.receivedAtMillis))} · $sourceInfo",
                                                     fontSize = 11.sp,
-                                                    fontFamily = FontFamily.Monospace,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                val summaryParts = listOfNotNull(
+                                                    bgDisplay,
+                                                    slopeName,
+                                                    rateDisplay
+                                                ).joinToString(" · ")
+                                                Text(
+                                                    text = summaryParts,
+                                                    fontSize = 14.sp,
+                                                    fontWeight = FontWeight.SemiBold,
                                                     color = MaterialTheme.colorScheme.onSurface
                                                 )
+                                                if (sensorStartMs != null && sensorStartMs > 0L) {
+                                                    Text(
+                                                        text = "Sensorstart: ${shortDateFmt.format(Date(sensorStartMs))}",
+                                                        fontSize = 11.sp,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
+                                            FilterChip(
+                                                selected = showRaw,
+                                                onClick = { showRaw = !showRaw },
+                                                label = {
+                                                    Text(
+                                                        text = if (showRaw) "Kompakt" else "Rohdaten",
+                                                        fontSize = 11.sp
+                                                    )
+                                                }
+                                            )
+                                        }
+
+                                        if (showRaw) {
+                                            Text(
+                                                text = entry.action,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontFamily = FontFamily.Monospace,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                            if (entry.extras.isEmpty()) {
+                                                Text(
+                                                    text = "(keine Extras)",
+                                                    fontSize = 11.sp,
+                                                    fontFamily = FontFamily.Monospace,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            } else {
+                                                Column(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                                        .padding(8.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                                ) {
+                                                    entry.extras.forEach { (k, v) ->
+                                                        Text(
+                                                            text = "$k = $v",
+                                                            fontSize = 11.sp,
+                                                            fontFamily = FontFamily.Monospace,
+                                                            color = MaterialTheme.colorScheme.onSurface
+                                                        )
+                                                    }
+                                                }
                                             }
                                         }
                                     }

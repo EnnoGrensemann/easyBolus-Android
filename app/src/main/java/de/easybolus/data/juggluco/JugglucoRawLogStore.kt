@@ -56,6 +56,14 @@ object JugglucoRawLogStore {
         )
         synchronized(this) {
             val current = ensureLoaded(appContext)
+            val latest = current.firstOrNull()
+            if (latest != null &&
+                latest.action == entry.action &&
+                latest.extras == entry.extras &&
+                kotlin.math.abs(entry.receivedAtMillis - latest.receivedAtMillis) < 2000L
+            ) {
+                return
+            }
             val updated = (listOf(entry) + current).take(MAX_ENTRIES)
             _entries.value = updated
             writeToPrefs(appContext, updated)
