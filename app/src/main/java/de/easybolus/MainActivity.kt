@@ -43,7 +43,12 @@ import de.easybolus.domain.CsvExporter
 import de.easybolus.ui.MainViewModel
 import de.easybolus.ui.bolus.BolusAndEntrySheet
 import android.content.Intent
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
 import androidx.core.util.Consumer
+import de.easybolus.data.update.AppUpdateInstaller
 import de.easybolus.notification.BackupReminderScheduler
 import de.easybolus.notification.BasalReminderScheduler
 import de.easybolus.notification.PendingSplitBolus
@@ -53,6 +58,7 @@ import de.easybolus.ui.bolus.BasalReminderConfirmDialog
 import de.easybolus.ui.bolus.BolusReminderData
 import de.easybolus.ui.bolus.BolusReminderDialog
 import de.easybolus.ui.bolus.PendingSplitConfirmDialog
+import de.easybolus.ui.components.UpdateDialog
 import de.easybolus.ui.diary.DiaryScreen
 import de.easybolus.ui.home.HomeScreen
 import de.easybolus.ui.reports.ReportsScreen
@@ -91,6 +97,25 @@ private fun EasyBolusRoot(
     val reportReadings by viewModel.reportReadings90d.collectAsState()
     val settings by viewModel.settingsFlow.collectAsState()
     val pendingSplits by viewModel.pendingSplits.collectAsState()
+    val updateUiState by viewModel.updateUiState.collectAsState()
+    val jugglucoRawLog by viewModel.jugglucoRawLog.collectAsState()
+
+    val unknownSourcesLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) {
+        if (AppUpdateInstaller.canRequestPackageInstalls(context)) {
+            viewModel.downloadAndInstallUpdate(
+                onNeedPermission = {},
+                onLaunchInstall = { installIntent ->
+                    runCatching { context.startActivity(installIntent) }
+                }
+            )
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.checkForUpdates(manual = false)
+    }
 
     val openBackupInitial = activity.intent?.getBooleanExtra(
         BackupReminderScheduler.EXTRA_OPEN_BACKUP_SETTINGS,
@@ -259,6 +284,8 @@ private fun EasyBolusRoot(
                 AppScreen.SETTINGS -> SettingsScreen(
                     settings = settings,
                     hasJugglucoData = homeState.hasJugglucoData,
+                    jugglucoRawLog = jugglucoRawLog,
+                    updateUiState = updateUiState,
                     initialCategory = initialSettingsCategory,
                     onBack = {
                         initialSettingsCategory = null
@@ -280,9 +307,36 @@ private fun EasyBolusRoot(
                     },
                     onBackupCompleted = { viewModel.recordBackupCompleted() },
                     onHealthConnectChanged = { viewModel.refreshHealthConnect() },
+                    onClearJugglucoRawLog = { viewModel.clearJugglucoRawLog() },
+                    onCheckForUpdates = { viewModel.checkForUpdates(manual = true) },
+                    onTriggerUpdateInstall = { viewModel.reopenUpdateDialog() },
                     modifier = Modifier.fillMaxSize()
                 )
             }
+        }
+
+        if (updateUiState.availableRelease != null && !updateUiState.isDismissed) {
+            UpdateDialog(
+                updateState = updateUiState,
+                onInstallClick = {
+                    viewModel.downloadAndInstallUpdate(
+                        onNeedPermission = {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.update_permission_needed),
+                                Toast.LENGTH_LONG
+                            ).show()
+                            unknownSourcesLauncher.launch(
+                                AppUpdateInstaller.createUnknownSourcesSettingsIntent(context)
+                            )
+                        },
+                        onLaunchInstall = { installIntent ->
+                            runCatching { context.startActivity(installIntent) }
+                        }
+                    )
+                },
+                onDismiss = { viewModel.dismissUpdateDialog() }
+            )
         }
 
         if (showBolusSheet) {

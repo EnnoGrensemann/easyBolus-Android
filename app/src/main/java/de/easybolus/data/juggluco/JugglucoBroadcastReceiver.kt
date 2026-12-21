@@ -24,6 +24,7 @@ class JugglucoBroadcastReceiver : BroadcastReceiver() {
             return
         }
 
+        JugglucoRawLogStore.append(context, intent)
         val extras = extractExtras(intent)
         val reading = JugglucoBroadcastParser.parse(extras) ?: return
 

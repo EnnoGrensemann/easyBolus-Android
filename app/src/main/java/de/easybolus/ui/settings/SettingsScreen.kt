@@ -33,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Notifications
@@ -72,7 +73,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import android.app.TimePickerDialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -84,6 +89,7 @@ import androidx.health.connect.client.PermissionController
 import de.easybolus.R
 import de.easybolus.data.health.HealthConnectManager
 import de.easybolus.data.health.HealthConnectStatus
+import de.easybolus.data.juggluco.JugglucoRawEntry
 import de.easybolus.data.settings.ActivityChartMode
 import de.easybolus.data.settings.GlucoseRangeDisplayMode
 import de.easybolus.data.settings.BasalDaySchedule
@@ -92,6 +98,7 @@ import de.easybolus.data.settings.GlucoseUnit
 import de.easybolus.data.settings.InsulinType
 import de.easybolus.data.settings.ThemeMode
 import de.easybolus.data.settings.UserSettings
+import de.easybolus.data.update.AppUpdateUiState
 import de.easybolus.domain.BackupManager
 import de.easybolus.domain.CarbFactorFormatter
 import de.easybolus.domain.GlucoseFormatter
@@ -110,13 +117,16 @@ enum class SettingsCategory {
     TARGETS,
     NOTIFICATIONS,
     SENSOR,
-    BACKUP
+    BACKUP,
+    NERDS
 }
 
 @Composable
 fun SettingsScreen(
     settings: UserSettings,
     hasJugglucoData: Boolean = false,
+    jugglucoRawLog: List<JugglucoRawEntry> = emptyList(),
+    updateUiState: AppUpdateUiState? = null,
     initialCategory: SettingsCategory? = null,
     onBack: () -> Unit,
     onSaveSettings: (UserSettings) -> Unit,
@@ -127,6 +137,9 @@ fun SettingsScreen(
     onRestoreFullBackupJson: (String, (Boolean, Int, Int) -> Unit) -> Unit,
     onBackupCompleted: () -> Unit = {},
     onHealthConnectChanged: () -> Unit = {},
+    onClearJugglucoRawLog: () -> Unit = {},
+    onCheckForUpdates: () -> Unit = {},
+    onTriggerUpdateInstall: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -450,6 +463,7 @@ fun SettingsScreen(
         SettingsCategory.NOTIFICATIONS -> stringResource(R.string.settings_notifications_title)
         SettingsCategory.SENSOR -> stringResource(R.string.settings_sensor_title)
         SettingsCategory.BACKUP -> stringResource(R.string.settings_backup_title)
+        SettingsCategory.NERDS -> stringResource(R.string.settings_nerds_title)
     }
 
     Column(
@@ -607,17 +621,77 @@ fun SettingsScreen(
                     onClick = { activeCategory = SettingsCategory.BACKUP }
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Text(
-                    text = "easyBOLUS v$versionName",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 13.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 12.dp)
+                SettingsCategoryRow(
+                    icon = Icons.Default.Code,
+                    iconBg = if (isDark) Color(0xFF353042) else Color(0xFFEAE4F5),
+                    iconTint = if (isDark) Color(0xFFC5B3EA) else Color(0xFF5D478B),
+                    title = stringResource(R.string.settings_nerds_title),
+                    subtitle = stringResource(R.string.settings_nerds_subtitle),
+                    onClick = { activeCategory = SettingsCategory.NERDS }
                 )
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                SettingsDetailCard {
+                    Text(
+                        text = stringResource(R.string.update_section_title),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(R.string.update_current_version, updateUiState?.currentVersionName ?: versionName),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    val availableRelease = updateUiState?.availableRelease
+                    if (availableRelease != null) {
+                        Text(
+                            text = stringResource(R.string.update_available_badge, availableRelease.versionName),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Button(
+                            onClick = onTriggerUpdateInstall,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(stringResource(R.string.update_dialog_download_install))
+                        }
+                    } else {
+                        if (updateUiState?.lastResultUpToDate == true) {
+                            Text(
+                                text = stringResource(R.string.update_up_to_date),
+                                fontSize = 12.sp,
+                                color = BgInRangeGreen
+                            )
+                        }
+                        if (!updateUiState?.lastError.isNullOrBlank()) {
+                            Text(
+                                text = stringResource(R.string.update_error_fmt, updateUiState?.lastError.orEmpty()),
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = onCheckForUpdates,
+                            enabled = updateUiState?.isChecking != true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                if (updateUiState?.isChecking == true) {
+                                    stringResource(R.string.update_checking)
+                                } else {
+                                    stringResource(R.string.update_check_btn)
+                                }
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
             }
         } else {
             // === DETAIL-UNTERSEITE DER GEWÄHLTEN KATEGORIE ===
@@ -1606,13 +1680,109 @@ fun SettingsScreen(
                         }
                     }
 
+                    SettingsCategory.NERDS -> {
+                        val timeFmt = remember { SimpleDateFormat("dd.MM. HH:mm:ss", locale) }
+                        val copiedToast = stringResource(R.string.settings_nerds_copied)
+
+                        SettingsDetailCard {
+                            Text(
+                                text = stringResource(R.string.settings_nerds_juggluco_raw_title),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_nerds_juggluco_raw_desc),
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (jugglucoRawLog.isNotEmpty()) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            val formatted = jugglucoRawLog.joinToString("\n\n") { entry ->
+                                                val ts = timeFmt.format(Date(entry.receivedAtMillis))
+                                                val extrasText = if (entry.extras.isEmpty()) {
+                                                    "  (keine Extras)"
+                                                } else {
+                                                    entry.extras.entries.joinToString("\n") { (k, v) -> "  $k = $v" }
+                                                }
+                                                "[$ts] ${entry.action}\n$extrasText"
+                                            }
+                                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                            cm.setPrimaryClip(ClipData.newPlainText("Juggluco Raw Log", formatted))
+                                            Toast.makeText(context, copiedToast, Toast.LENGTH_SHORT).show()
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(stringResource(R.string.settings_nerds_copy))
+                                    }
+                                    OutlinedButton(
+                                        onClick = onClearJugglucoRawLog,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(stringResource(R.string.settings_nerds_clear))
+                                    }
+                                }
+                            }
+                        }
+
+                        if (jugglucoRawLog.isEmpty()) {
+                            SettingsDetailCard {
+                                Text(
+                                    text = stringResource(R.string.settings_nerds_empty),
+                                    fontSize = 13.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        } else {
+                            jugglucoRawLog.forEach { entry ->
+                                SettingsDetailCard {
+                                    Text(
+                                        text = "${timeFmt.format(Date(entry.receivedAtMillis))} · ${entry.action}",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    if (entry.extras.isEmpty()) {
+                                        Text(
+                                            text = "(keine Extras)",
+                                            fontSize = 11.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    } else {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                                .padding(8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            entry.extras.forEach { (k, v) ->
+                                                Text(
+                                                    text = "$k = $v",
+                                                    fontSize = 11.sp,
+                                                    fontFamily = FontFamily.Monospace,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     null -> Unit
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
             }
 
-            if (activeCategory != SettingsCategory.BACKUP) {
+            if (activeCategory != SettingsCategory.BACKUP && activeCategory != SettingsCategory.NERDS) {
                 Surface(
                     color = MaterialTheme.colorScheme.surface,
                     tonalElevation = 2.dp

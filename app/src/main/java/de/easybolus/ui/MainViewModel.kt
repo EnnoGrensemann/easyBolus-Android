@@ -1,10 +1,13 @@
 package de.easybolus.ui
 
 import android.app.Application
+import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import de.easybolus.data.health.HealthConnectManager
 import de.easybolus.data.health.HealthConnectSnapshot
+import de.easybolus.data.juggluco.JugglucoRawEntry
+import de.easybolus.data.juggluco.JugglucoRawLogStore
 import de.easybolus.data.local.DiaryEntryEntity
 import de.easybolus.data.local.DiaryEntryType
 import de.easybolus.data.local.EasyBolusDatabase
@@ -12,22 +15,33 @@ import de.easybolus.data.local.GlucoseReadingEntity
 import de.easybolus.data.local.TrendArrow
 import de.easybolus.data.settings.SettingsRepository
 import de.easybolus.data.settings.UserSettings
+import de.easybolus.data.update.AppUpdateChecker
+import de.easybolus.data.update.AppUpdateInstaller
+import de.easybolus.data.update.AppUpdateUiState
+import de.easybolus.data.update.UpdateCheckResult
 import de.easybolus.domain.ActivityBucket
 import de.easybolus.domain.BolusCalculationResult
 import de.easybolus.domain.BolusCalculator
 import de.easybolus.domain.IobCobCalculator
+import de.easybolus.domain.PredictionKind
+import de.easybolus.domain.PredictionStatus
 import de.easybolus.domain.RecentActivitySummary
+import de.easybolus.domain.TargetRangePrediction
+import de.easybolus.domain.TargetRangePredictor
 import de.easybolus.domain.WorkoutMarker
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Calendar
 import kotlin.math.sin
 
@@ -62,6 +76,10 @@ data class HomeUiState(
     val chartWindowHours: Int = 6,
     val hasJugglucoData: Boolean = false,
     val statsByPeriod: Map<StatsPeriod, PeriodStats> = emptyMap(),
+    val targetRangePrediction: TargetRangePrediction = TargetRangePrediction(
+        PredictionStatus.UNKNOWN,
+        PredictionKind.NO_DATA
+    ),
     val activityBuckets: List<ActivityBucket> = emptyList(),
     val workouts: List<WorkoutMarker> = emptyList(),
     val recentActivitySummary: RecentActivitySummary = RecentActivitySummary()
@@ -72,6 +90,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val dao = EasyBolusDatabase.getInstance(application).dao()
     private val settingsRepo = SettingsRepository(application)
     private val healthSnapshotFlow = MutableStateFlow(HealthConnectSnapshot())
+    private val _updateUiState = MutableStateFlow(
+        AppUpdateUiState(currentVersionName = AppUpdateChecker.getCurrentVersionName(application))
+    )
+    val updateUiState: StateFlow<AppUpdateUiState> = _updateUiState.asStateFlow()
+    private var hasAutoCheckedUpdate = false
+
+    val jugglucoRawLog: StateFlow<List<JugglucoRawEntry>> = JugglucoRawLogStore.entries
 
     private val tickerFlow = flow {
         while (true) {
@@ -197,6 +222,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
         )
 
+        val isStaleCgm = settings.jugglucoEnabled && (minsAgo ?: 0L) > 15L
+        val prediction = TargetRangePredictor.predict(
+            readings = recentReadings,
+            targetMinMgDl = settings.targetRangeMin,
+            targetMaxMgDl = settings.targetRangeMax,
+            nowMillis = now,
+            isStaleCgm = isStaleCgm
+        )
+
         HomeUiState(
             latestGlucose = latest,
             latestDeltaMgDl = latestDelta,
@@ -209,6 +243,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             chartWindowHours = windowHours,
             hasJugglucoData = hasJuggluco,
             statsByPeriod = statsMap,
+            targetRangePrediction = prediction,
             activityBuckets = if (settings.healthConnectEnabled) health.activityBuckets else emptyList(),
             workouts = if (settings.healthConnectEnabled) health.workouts else emptyList(),
             recentActivitySummary = if (settings.healthConnectEnabled) health.recentSummary else RecentActivitySummary()
@@ -671,6 +706,127 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             dao.clearDemoGlucose()
             dao.clearDemoDiary()
             de.easybolus.notification.EasyBolusNotifier.refreshAll(getApplication(), evaluateCorrection = false)
+        }
+    }
+
+    fun clearJugglucoRawLog() {
+        JugglucoRawLogStore.clear(getApplication())
+    }
+
+    fun checkForUpdates(manual: Boolean = false) {
+        if (!manual && hasAutoCheckedUpdate) return
+        if (_updateUiState.value.isChecking || _updateUiState.value.isDownloading) return
+        if (!manual) hasAutoCheckedUpdate = true
+
+        viewModelScope.launch {
+            val currentVer = _updateUiState.value.currentVersionName
+            _updateUiState.value = _updateUiState.value.copy(
+                isChecking = true,
+                lastError = null,
+                lastResultUpToDate = false
+            )
+            val result = withContext(Dispatchers.IO) {
+                AppUpdateChecker.checkLatestRelease(currentVer)
+            }
+            val now = System.currentTimeMillis()
+            when (result) {
+                is UpdateCheckResult.UpdateAvailable -> {
+                    val alreadyDownloaded = withContext(Dispatchers.IO) {
+                        AppUpdateChecker.isApkAlreadyDownloaded(getApplication(), result.release)
+                    }
+                    _updateUiState.value = _updateUiState.value.copy(
+                        isChecking = false,
+                        availableRelease = result.release,
+                        isApkDownloaded = alreadyDownloaded,
+                        lastCheckedAtMs = now,
+                        lastResultUpToDate = false,
+                        lastError = null,
+                        isDismissed = false
+                    )
+                }
+                is UpdateCheckResult.UpToDate -> {
+                    _updateUiState.value = _updateUiState.value.copy(
+                        isChecking = false,
+                        availableRelease = null,
+                        isApkDownloaded = false,
+                        lastCheckedAtMs = now,
+                        lastResultUpToDate = true,
+                        lastError = null
+                    )
+                }
+                is UpdateCheckResult.Error -> {
+                    _updateUiState.value = _updateUiState.value.copy(
+                        isChecking = false,
+                        lastCheckedAtMs = now,
+                        lastResultUpToDate = false,
+                        lastError = if (manual) result.message else null
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissUpdateDialog() {
+        _updateUiState.value = _updateUiState.value.copy(isDismissed = true)
+    }
+
+    fun reopenUpdateDialog() {
+        if (_updateUiState.value.availableRelease != null) {
+            _updateUiState.value = _updateUiState.value.copy(isDismissed = false, lastError = null)
+        } else {
+            checkForUpdates(manual = true)
+        }
+    }
+
+    fun downloadAndInstallUpdate(
+        onNeedPermission: () -> Unit,
+        onLaunchInstall: (Intent) -> Unit
+    ) {
+        val release = _updateUiState.value.availableRelease ?: return
+        val app = getApplication<Application>()
+
+        if (!AppUpdateInstaller.canRequestPackageInstalls(app)) {
+            onNeedPermission()
+            return
+        }
+
+        if (_updateUiState.value.isDownloading) return
+
+        val existingFile = AppUpdateChecker.getDownloadedApkFile(app, release)
+        if (AppUpdateChecker.isApkAlreadyDownloaded(app, release)) {
+            _updateUiState.value = _updateUiState.value.copy(isApkDownloaded = true, lastError = null)
+            onLaunchInstall(AppUpdateInstaller.createInstallApkIntent(app, existingFile))
+            return
+        }
+
+        viewModelScope.launch {
+            _updateUiState.value = _updateUiState.value.copy(
+                isDownloading = true,
+                downloadProgress = 0f,
+                lastError = null
+            )
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    AppUpdateChecker.downloadApk(app, release) { progress ->
+                        _updateUiState.value = _updateUiState.value.copy(downloadProgress = progress)
+                    }
+                }
+            }
+            result.onSuccess { file ->
+                _updateUiState.value = _updateUiState.value.copy(
+                    isDownloading = false,
+                    downloadProgress = 1f,
+                    isApkDownloaded = true,
+                    lastError = null
+                )
+                onLaunchInstall(AppUpdateInstaller.createInstallApkIntent(app, file))
+            }.onFailure { err ->
+                _updateUiState.value = _updateUiState.value.copy(
+                    isDownloading = false,
+                    downloadProgress = null,
+                    lastError = err.localizedMessage ?: "Download fehlgeschlagen"
+                )
+            }
         }
     }
 }

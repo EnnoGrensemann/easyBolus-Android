@@ -645,6 +645,69 @@ private fun OverviewMetricsCard(
                 color = MaterialTheme.colorScheme.onSurface
             )
 
+            // Kompakter 3-stufiger TIR-Balken (Low / Ziel / High)
+            val lowTotalPct = summary.veryLowPct + summary.lowPct
+            val inPct = summary.inRangePct
+            val highTotalPct = summary.highPct + summary.veryHighPct
+            val hasReadings = summary.totalReadings > 0
+            val segments = buildList {
+                if (hasReadings) {
+                    if (lowTotalPct > 0.0) add(lowTotalPct.toFloat().coerceAtLeast(0.01f) to BgLowRed)
+                    if (inPct > 0.0) add(inPct.toFloat().coerceAtLeast(0.01f) to BgInRangeGreen)
+                    if (highTotalPct > 0.0) add(highTotalPct.toFloat().coerceAtLeast(0.01f) to BgHighOrange)
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    segments.forEachIndexed { index, (weightVal, segColor) ->
+                        if (index > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .width(2.dp)
+                                    .fillMaxHeight()
+                                    .background(MaterialTheme.colorScheme.surface)
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(weightVal)
+                                .fillMaxHeight()
+                                .background(segColor)
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    OverviewTirLegendLabel(
+                        dotColor = BgLowRed,
+                        text = if (hasReadings) stringResource(R.string.stat_low, lowTotalPct.roundToInt())
+                        else stringResource(R.string.stat_low_empty),
+                        bold = false
+                    )
+                    OverviewTirLegendLabel(
+                        dotColor = BgInRangeGreen,
+                        text = if (hasReadings) stringResource(R.string.stat_tir, inPct.roundToInt())
+                        else stringResource(R.string.stat_tir_empty),
+                        bold = true
+                    )
+                    OverviewTirLegendLabel(
+                        dotColor = BgHighOrange,
+                        text = if (hasReadings) stringResource(R.string.stat_high, highTotalPct.roundToInt())
+                        else stringResource(R.string.stat_high_empty),
+                        bold = false
+                    )
+                }
+            }
+
             Row(modifier = Modifier.fillMaxWidth()) {
                 ReportMetricTile(
                     label = stringResource(R.string.stat_avg_bg),
@@ -681,6 +744,31 @@ private fun OverviewMetricsCard(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun OverviewTirLegendLabel(
+    dotColor: Color,
+    text: String,
+    bold: Boolean
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(dotColor)
+        )
+        Text(
+            text = text,
+            color = if (bold) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 11.sp,
+            fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal
+        )
     }
 }
 

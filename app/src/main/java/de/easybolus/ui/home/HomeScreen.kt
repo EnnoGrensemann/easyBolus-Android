@@ -19,9 +19,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Grain
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Vaccines
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -54,6 +57,9 @@ import de.easybolus.data.settings.ActivityChartMode
 import de.easybolus.data.settings.GlucoseRangeDisplayMode
 import de.easybolus.data.settings.GlucoseUnit
 import de.easybolus.domain.GlucoseFormatter
+import de.easybolus.domain.PredictionKind
+import de.easybolus.domain.PredictionStatus
+import de.easybolus.domain.TargetRangePrediction
 import de.easybolus.ui.HomeUiState
 import de.easybolus.ui.PeriodStats
 import de.easybolus.ui.StatsPeriod
@@ -62,6 +68,8 @@ import de.easybolus.ui.theme.BgInRangeGreen
 import de.easybolus.ui.theme.BgLowRed
 import de.easybolus.ui.theme.CobPillBg
 import de.easybolus.ui.theme.IobPillBg
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -257,10 +265,11 @@ fun HomeScreen(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // 2. Kompakte Statistik-Leiste (Heute / 24h / 7T / 90T)
+        // 2. Kompakte TIR- & Prognose-Karte (Heute / 24h)
         StatsSummaryCard(
             stats = currentStats,
-            unit = unit,
+            prediction = uiState.targetRangePrediction,
+            settings = uiState.settings,
             selectedPeriod = selectedPeriod,
             onSelectPeriod = { selectedPeriod = it },
             modifier = Modifier
@@ -399,14 +408,14 @@ private fun ManualGlucoseDialog(
 @Composable
 private fun StatsSummaryCard(
     stats: PeriodStats,
-    unit: GlucoseUnit,
+    prediction: TargetRangePrediction,
+    settings: de.easybolus.data.settings.UserSettings,
     selectedPeriod: StatsPeriod,
     onSelectPeriod: (StatsPeriod) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val locale = Locale.getDefault()
-    val unitLabel = GlucoseFormatter.unitLabel(unit)
-    val ieUnit = stringResource(R.string.unit_ie)
+    val unit = settings.glucoseUnit
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -419,26 +428,30 @@ private fun StatsSummaryCard(
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Kopfzeile: Titel + 4 Zeitraum-Buttons (Heute / 24h / 7T / 90T)
+            // Kopfzeile: TIR-Prozentwerte links + Umschalter (Heute / 24h) rechts, ohne "Statistik"-Überschrift
+            val lowPct = stats.timeBelowPercent ?: 0.0
+            val inPct = stats.timeInRangePercent ?: 0.0
+            val highPct = stats.timeAbovePercent ?: 0.0
+            val hasReadings = stats.readingCount > 0
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = stringResource(R.string.stats_title),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold
+                TirLegendLabel(
+                    dotColor = BgInRangeGreen,
+                    text = if (hasReadings) stringResource(R.string.stat_tir, inPct.roundToInt())
+                    else stringResource(R.string.stat_tir_empty),
+                    bold = true
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    StatsPeriod.entries.forEach { period ->
+                    listOf(StatsPeriod.TODAY, StatsPeriod.HOURS_24).forEach { period ->
                         val active = period == selectedPeriod
                         val label = when (period) {
                             StatsPeriod.TODAY -> stringResource(R.string.period_today)
                             StatsPeriod.HOURS_24 -> stringResource(R.string.period_24h)
-                            StatsPeriod.DAYS_7 -> stringResource(R.string.period_7d)
-                            StatsPeriod.DAYS_90 -> stringResource(R.string.period_90d)
+                            else -> ""
                         }
                         Surface(
                             color = if (active) {
@@ -458,7 +471,7 @@ private fun StatsSummaryCard(
                                 },
                                 fontSize = 11.sp,
                                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
                     }
@@ -466,10 +479,6 @@ private fun StatsSummaryCard(
             }
 
             // TIR-Farbbalken mit klaren Trennlinien + Low / Ziel / High Prozentwerte
-            val lowPct = stats.timeBelowPercent ?: 0.0
-            val inPct = stats.timeInRangePercent ?: 0.0
-            val highPct = stats.timeAbovePercent ?: 0.0
-            val hasReadings = stats.readingCount > 0
             val segments = buildList {
                 if (hasReadings) {
                     if (lowPct > 0.0) add(lowPct.toFloat().coerceAtLeast(0.01f) to BgLowRed)
@@ -515,12 +524,6 @@ private fun StatsSummaryCard(
                         bold = false
                     )
                     TirLegendLabel(
-                        dotColor = BgInRangeGreen,
-                        text = if (hasReadings) stringResource(R.string.stat_tir, inPct.roundToInt())
-                        else stringResource(R.string.stat_tir_empty),
-                        bold = true
-                    )
-                    TirLegendLabel(
                         dotColor = BgHighOrange,
                         text = if (hasReadings) stringResource(R.string.stat_high, highPct.roundToInt())
                         else stringResource(R.string.stat_high_empty),
@@ -529,72 +532,100 @@ private fun StatsSummaryCard(
                 }
             }
 
-            // 4 kompakte Kennzahlen: Ø BZ, GMI, Bolus gesamt (mit Ø/Tag bei 7T/90T), KH gesamt
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                StatMetricItem(
-                    label = stringResource(R.string.stat_avg_bg),
-                    value = stats.averageBg?.let { GlucoseFormatter.formatValue(it, unit, locale) } ?: "--",
-                    subLabel = if (stats.averageBg != null) unitLabel else null,
-                    modifier = Modifier.weight(1f)
-                )
-                StatMetricItem(
-                    label = stringResource(R.string.stat_gmi),
-                    value = stats.gmiPercent?.let { String.format(locale, "%.1f%%", it) } ?: "--",
-                    subLabel = stringResource(R.string.stat_ehba1c),
-                    modifier = Modifier.weight(1f)
-                )
-                StatMetricItem(
-                    label = stringResource(R.string.stat_bolus),
-                    value = String.format(locale, "%.1f %s", stats.totalBolusUnits, ieUnit),
-                    subLabel = stats.avgDailyBolusUnits?.let {
-                        stringResource(R.string.stat_per_day, String.format(locale, "%.1f", it))
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-                StatMetricItem(
-                    label = stringResource(R.string.stat_carbs),
-                    value = "${stats.totalCarbsGrams.roundToInt()} g",
-                    subLabel = null,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            // Prognose zum Verlassen / Erreichen des Zielbereichs
+            PredictionBanner(
+                prediction = prediction,
+                unit = unit,
+                targetMinMgDl = settings.targetRangeMin,
+                targetMaxMgDl = settings.targetRangeMax,
+                locale = locale
+            )
         }
     }
 }
 
 @Composable
-private fun StatMetricItem(
-    label: String,
-    value: String,
-    subLabel: String?,
-    modifier: Modifier = Modifier
+private fun PredictionBanner(
+    prediction: TargetRangePrediction,
+    unit: GlucoseUnit,
+    targetMinMgDl: Int,
+    targetMaxMgDl: Int,
+    locale: Locale
 ) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally
+    val timeStr = prediction.boundaryTimeMillis?.let {
+        SimpleDateFormat("HH:mm", locale).format(Date(it))
+    } ?: "--:--"
+    val boundaryText = prediction.boundaryMgDl?.let {
+        GlucoseFormatter.formatValue(it, unit, locale)
+    } ?: ""
+    val rangeText = "${GlucoseFormatter.formatValue(targetMinMgDl, unit, locale)}–${GlucoseFormatter.formatValue(targetMaxMgDl, unit, locale)}"
+
+    val text = when (prediction.kind) {
+        PredictionKind.NO_DATA -> stringResource(R.string.pred_no_data)
+        PredictionKind.STABLE_IN_RANGE -> stringResource(R.string.pred_stable_in_range)
+        PredictionKind.LEAVING_HIGH -> stringResource(
+            R.string.pred_leaving_high,
+            boundaryText,
+            prediction.minutesToBoundary ?: 0,
+            timeStr
+        )
+        PredictionKind.LEAVING_LOW -> stringResource(
+            R.string.pred_leaving_low,
+            boundaryText,
+            prediction.minutesToBoundary ?: 0,
+            timeStr
+        )
+        PredictionKind.STAYING_IN_RANGE_RISING -> stringResource(R.string.pred_staying_in_range_rising)
+        PredictionKind.STAYING_IN_RANGE_FALLING -> stringResource(R.string.pred_staying_in_range_falling)
+        PredictionKind.REACHING_FROM_HIGH -> stringResource(
+            R.string.pred_reaching_from_high,
+            boundaryText,
+            prediction.minutesToBoundary ?: 0,
+            timeStr
+        )
+        PredictionKind.STAYING_ABOVE -> stringResource(R.string.pred_staying_above, rangeText)
+        PredictionKind.REACHING_FROM_LOW -> stringResource(
+            R.string.pred_reaching_from_low,
+            boundaryText,
+            prediction.minutesToBoundary ?: 0,
+            timeStr
+        )
+        PredictionKind.STAYING_BELOW -> stringResource(R.string.pred_staying_below, rangeText)
+    }
+
+    val (accentColor, icon) = when (prediction.status) {
+        PredictionStatus.OK -> BgInRangeGreen to Icons.Default.CheckCircle
+        PredictionStatus.WARNING_HIGH -> BgHighOrange to Icons.Default.Warning
+        PredictionStatus.WARNING_LOW -> BgLowRed to Icons.Default.Warning
+        PredictionStatus.UNKNOWN -> MaterialTheme.colorScheme.onSurfaceVariant to Icons.Default.Info
+    }
+
+    Surface(
+        color = accentColor.copy(alpha = 0.12f),
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Text(
-            text = label,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 10.sp
-        )
-        Text(
-            text = value,
-            color = MaterialTheme.colorScheme.onSurface,
-            style = TextStyle(
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                fontFeatureSettings = "tnum"
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = accentColor,
+                modifier = Modifier.size(16.dp)
             )
-        )
-        if (subLabel != null) {
             Text(
-                text = subLabel,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = TextStyle(fontSize = 9.sp, fontFeatureSettings = "tnum")
+                text = text,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 12.sp,
+                fontWeight = if (prediction.status == PredictionStatus.WARNING_HIGH ||
+                    prediction.status == PredictionStatus.WARNING_LOW
+                ) FontWeight.SemiBold else FontWeight.Medium,
+                modifier = Modifier.weight(1f)
             )
         }
     }
