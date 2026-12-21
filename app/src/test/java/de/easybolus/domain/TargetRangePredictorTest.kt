@@ -108,4 +108,32 @@ class TargetRangePredictorTest {
         assertEquals(PredictionKind.LEAVING_LOW, pred.kind)
         assertEquals(true, pred.coveredByActiveTherapy)
     }
+
+    @Test
+    fun `leaving beyond 60 minutes is suppressed as stable in range`() {
+        val now = 1_700_000_000_000L
+        val readings = listOf(
+            reading(15, 118, now),
+            reading(10, 121, now),
+            reading(5, 124, now),
+            reading(0, 127, now) // +0.6 mg/dl per min -> 180 in 88 min (> 60 min)
+        )
+        val pred = TargetRangePredictor.predict(readings, 70, 180, now)
+        assertEquals(PredictionStatus.OK, pred.status)
+        assertEquals(PredictionKind.STABLE_IN_RANGE, pred.kind)
+    }
+
+    @Test
+    fun `earlier rise that flattened in last 8 minutes returns stable in range`() {
+        val now = 1_700_000_000_000L
+        val readings = listOf(
+            reading(15, 120, now),
+            reading(10, 130, now),
+            reading(5, 131, now),
+            reading(0, 130, now)
+        )
+        val pred = TargetRangePredictor.predict(readings, 70, 180, now)
+        assertEquals(PredictionStatus.OK, pred.status)
+        assertEquals(PredictionKind.STABLE_IN_RANGE, pred.kind)
+    }
 }

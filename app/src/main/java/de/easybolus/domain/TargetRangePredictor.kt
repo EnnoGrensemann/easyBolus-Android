@@ -36,11 +36,13 @@ data class TargetRangePrediction(
 
 object TargetRangePredictor {
 
-    private const val WINDOW_MS = 20L * 60_000L
+    private const val WINDOW_MS = 15L * 60_000L
+    private const val SHORT_WINDOW_MS = 8L * 60_000L
     private const val MIN_SPAN_MS = 3L * 60_000L
     private const val MAX_STALE_MS = 15L * 60_000L
-    private const val RATE_THRESHOLD_MG_DL_PER_MIN = 0.4
-    const val MAX_FORECAST_MINUTES = 180
+    private const val RATE_THRESHOLD_MG_DL_PER_MIN = 0.6
+    private const val SHORT_CONFIRM_THRESHOLD = 0.35
+    const val MAX_FORECAST_MINUTES = 60
 
     fun predict(
         readings: List<GlucoseReadingEntity>,
@@ -63,9 +65,8 @@ object TargetRangePredictor {
             return TargetRangePrediction(PredictionStatus.UNKNOWN, PredictionKind.NO_DATA)
         }
 
-        val windowStart = latest.timestampMillis - WINDOW_MS
-        val recent = sorted.filter { it.timestampMillis >= windowStart }
-        if (recent.size < 2 || latest.timestampMillis - recent.first().timestampMillis < MIN_SPAN_MS) {
+        val recent15m = sorted.filter { it.timestampMillis >= latest.timestampMillis - WINDOW_MS }
+        if (recent15m.size < 2 || latest.timestampMillis - recent15m.first().timestampMillis < MIN_SPAN_MS) {
             return when {
                 latest.mgDl > targetMaxMgDl -> TargetRangePrediction(
                     status = PredictionStatus.WARNING_HIGH,
@@ -84,7 +85,21 @@ object TargetRangePredictor {
             }
         }
 
-        val ratePerMin = computeLinearSlopeMgDlPerMin(recent)
+        val slope15m = computeLinearSlopeMgDlPerMin(recent15m)
+        val recent8m = sorted.filter { it.timestampMillis >= latest.timestampMillis - SHORT_WINDOW_MS }
+        val ratePerMin = if (recent8m.size >= 2 && latest.timestampMillis - recent8m.first().timestampMillis >= MIN_SPAN_MS) {
+            val slope8m = computeLinearSlopeMgDlPerMin(recent8m)
+            when {
+                // Kurzfristiger Trend ist bereits abgeflacht oder hat gedreht -> Geradeausfahrt
+                slope15m > 0.0 && slope8m < SHORT_CONFIRM_THRESHOLD -> 0.0
+                slope15m < 0.0 && slope8m > -SHORT_CONFIRM_THRESHOLD -> 0.0
+                // Starker kurzfristiger Trend oder gleichgerichteter Trend -> stärker gewichten
+                else -> 0.65 * slope8m + 0.35 * slope15m
+            }
+        } else {
+            slope15m
+        }
+
         val currentBg = latest.mgDl.toDouble()
         val safeCarbRatio = carbRatio.coerceAtLeast(1.0)
         val projectedNetBg = currentBg - (currentIob * isf) + ((currentCob / safeCarbRatio) * isf)
@@ -149,7 +164,7 @@ object TargetRangePredictor {
                 }
             }
             else -> {
-                // Aktuell im Zielbereich
+                // Aktuell im Zielbereich: Meldung nur, wenn Zielbereich innerhalb der nächsten 60 Min. verlassen wird
                 when {
                     ratePerMin >= RATE_THRESHOLD_MG_DL_PER_MIN -> {
                         val mins = ((targetMaxMgDl - currentBg) / ratePerMin).roundToInt().coerceAtLeast(1)
@@ -167,7 +182,7 @@ object TargetRangePredictor {
                         } else {
                             TargetRangePrediction(
                                 status = PredictionStatus.OK,
-                                kind = PredictionKind.STAYING_IN_RANGE_RISING,
+                                kind = PredictionKind.STABLE_IN_RANGE,
                                 ratePerMinMgDl = ratePerMin
                             )
                         }
@@ -188,7 +203,7 @@ object TargetRangePredictor {
                         } else {
                             TargetRangePrediction(
                                 status = PredictionStatus.OK,
-                                kind = PredictionKind.STAYING_IN_RANGE_FALLING,
+                                kind = PredictionKind.STABLE_IN_RANGE,
                                 ratePerMinMgDl = ratePerMin
                             )
                         }
