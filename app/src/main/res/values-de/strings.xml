@@ -389,4 +389,26 @@
     <string name="pred_staying_below">Unter dem Zielbereich (%1$s) – kein Anstieg absehbar</string>
     <string name="reports_total_bolus">Bolus gesamt</string>
     <string name="reports_total_carbs">KH gesamt</string>
+    <string name="settings_update_title">App-Update</string>
+    <string name="settings_update_summary_current">v%1$s · Aktuell</string>
+    <string name="settings_update_summary_available">v%1$s · Update auf v%2$s verfügbar</string>
+    <string name="settings_sensor_expiry_title">Sensor-Laufzeit &amp; Ablauf</string>
+    <string name="settings_sensor_expiry_desc">Berechnet das Sensorende aus der von Juggluco gemeldeten Startzeit und erinnert rechtzeitig vor Ablauf.</string>
+    <string name="settings_sensor_started_at">Sensor gestartet: %1$s</string>
+    <string name="settings_sensor_ends_at">Voraussichtliches Ende: %1$s</string>
+    <string name="settings_sensor_not_detected">Noch keine Sensor-Startzeit von Juggluco empfangen.</string>
+    <string name="settings_sensor_duration_label">Sensorlaufzeit (Tage)</string>
+    <string name="settings_sensor_duration_days_fmt">%1$d Tage</string>
+    <string name="settings_sensor_duration_custom">Eigene</string>
+    <string name="settings_sensor_warn_label">Vorwarnung vor Ablauf</string>
+    <string name="settings_sensor_warn_off">Aus</string>
+    <string name="settings_sensor_warn_hours_fmt">%1$d Std.</string>
+    <string name="home_sensor_remaining_days">Sensor: noch %1$dT %2$dh</string>
+    <string name="home_sensor_remaining_hours">Sensor: noch %1$dh %2$dm</string>
+    <string name="home_sensor_expired">Sensor abgelaufen</string>
+    <string name="notif_channel_sensor">Sensor-Ablauf</string>
+    <string name="notif_sensor_warn_title">Sensor läuft bald ab</string>
+    <string name="notif_sensor_warn_body">Dein aktueller Sensor endet in ca. %1$d Std. (%2$s).</string>
+    <string name="notif_sensor_expired_title">Sensor abgelaufen</string>
+    <string name="notif_sensor_expired_body">Die eingestellte Sensorlaufzeit ist abgelaufen (%1$s). Bitte Sensor wechseln.</string>
 </resources>

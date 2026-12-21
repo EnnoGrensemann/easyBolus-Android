@@ -96,7 +96,10 @@ data class UserSettings(
     val glucoseRangeDisplayMode: GlucoseRangeDisplayMode = GlucoseRangeDisplayMode.COLOR_DOT,
     val backupReminderEnabled: Boolean = false,
     val backupReminderIntervalDays: Int = 7,
-    val lastBackupTimestampMillis: Long = 0L
+    val lastBackupTimestampMillis: Long = 0L,
+    val sensorDurationDays: Int = 14,
+    val sensorExpiryWarnHours: Int = 24,
+    val sensorStartedAtMillis: Long = 0L
 ) {
     fun carbRatioForHour(hour: Int): Double {
         if (!useHourlyCarbRatio || hourlyCarbRatios.size != 24) return carbRatio
@@ -139,6 +142,9 @@ class SettingsRepository(private val context: Context) {
         val BACKUP_REMINDER_ENABLED = booleanPreferencesKey("backup_reminder_enabled")
         val BACKUP_REMINDER_INTERVAL_DAYS = intPreferencesKey("backup_reminder_interval_days")
         val LAST_BACKUP_TIMESTAMP_MILLIS = androidx.datastore.preferences.core.longPreferencesKey("last_backup_timestamp_millis")
+        val SENSOR_DURATION_DAYS = intPreferencesKey("sensor_duration_days")
+        val SENSOR_EXPIRY_WARN_HOURS = intPreferencesKey("sensor_expiry_warn_hours")
+        val SENSOR_STARTED_AT_MILLIS = androidx.datastore.preferences.core.longPreferencesKey("sensor_started_at_millis")
     }
 
     private fun parseBasalSchedule(raw: String?): Map<Int, BasalDaySchedule> {
@@ -222,7 +228,10 @@ class SettingsRepository(private val context: Context) {
                 ?: GlucoseRangeDisplayMode.COLOR_DOT,
             backupReminderEnabled = prefs[Keys.BACKUP_REMINDER_ENABLED] ?: false,
             backupReminderIntervalDays = (prefs[Keys.BACKUP_REMINDER_INTERVAL_DAYS] ?: 7).coerceIn(1, 90),
-            lastBackupTimestampMillis = prefs[Keys.LAST_BACKUP_TIMESTAMP_MILLIS] ?: 0L
+            lastBackupTimestampMillis = prefs[Keys.LAST_BACKUP_TIMESTAMP_MILLIS] ?: 0L,
+            sensorDurationDays = (prefs[Keys.SENSOR_DURATION_DAYS] ?: 14).coerceIn(1, 30),
+            sensorExpiryWarnHours = (prefs[Keys.SENSOR_EXPIRY_WARN_HOURS] ?: 24).coerceIn(0, 72),
+            sensorStartedAtMillis = prefs[Keys.SENSOR_STARTED_AT_MILLIS] ?: 0L
         )
     }
 
@@ -234,6 +243,19 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.edit { prefs ->
             prefs[Keys.LAST_BACKUP_TIMESTAMP_MILLIS] = timestampMillis
         }
+    }
+
+    suspend fun updateSensorStartedAtIfNewer(startedAtMillis: Long): Boolean {
+        if (startedAtMillis <= 0L) return false
+        var changed = false
+        context.dataStore.edit { prefs ->
+            val current = prefs[Keys.SENSOR_STARTED_AT_MILLIS] ?: 0L
+            if (current != startedAtMillis) {
+                prefs[Keys.SENSOR_STARTED_AT_MILLIS] = startedAtMillis
+                changed = true
+            }
+        }
+        return changed
     }
 
     suspend fun updateSettings(settings: UserSettings) {
@@ -275,6 +297,11 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.BACKUP_REMINDER_INTERVAL_DAYS] = settings.backupReminderIntervalDays.coerceIn(1, 90)
             if (settings.lastBackupTimestampMillis > 0L) {
                 prefs[Keys.LAST_BACKUP_TIMESTAMP_MILLIS] = settings.lastBackupTimestampMillis
+            }
+            prefs[Keys.SENSOR_DURATION_DAYS] = settings.sensorDurationDays.coerceIn(1, 30)
+            prefs[Keys.SENSOR_EXPIRY_WARN_HOURS] = settings.sensorExpiryWarnHours.coerceIn(0, 72)
+            if (settings.sensorStartedAtMillis > 0L) {
+                prefs[Keys.SENSOR_STARTED_AT_MILLIS] = settings.sensorStartedAtMillis
             }
         }
     }

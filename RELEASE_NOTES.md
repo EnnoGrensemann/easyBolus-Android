@@ -1,2 +1,4 @@
-- Dashboard: Anzeige „TIR XX%“ wieder mittig unter dem Zielbereichs-Balken platziert
-- Tagebuch: Filter-Chip „Notiz“ aus der Filterleiste entfernt
+- Sensor-Laufzeit & Ablauf-Erinnerung: Endzeit wird automatisch aus der Juggluco-Startzeit berechnet (Standard: 14 Tage, frei einstellbar)
+- Vorwarnung vor Sensor-Ablauf wählbar (Aus, 1, 3, 6, 12, 24 oder 48 Std.) plus Benachrichtigung bei Ablauf
+- Dashboard zeigt die verbleibende Sensorzeit kompakt über dem TIR-Balken an
+- App-Update-Bereich in eine eigene Einstellungs-Unterkategorie verschoben

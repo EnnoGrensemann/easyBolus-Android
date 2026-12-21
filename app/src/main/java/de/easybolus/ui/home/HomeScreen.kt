@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Grain
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Vaccines
 import androidx.compose.material.icons.filled.Warning
@@ -269,6 +270,7 @@ fun HomeScreen(
         StatsSummaryCard(
             stats = currentStats,
             prediction = uiState.targetRangePrediction,
+            sensorRemainingMillis = uiState.sensorRemainingMillis,
             settings = uiState.settings,
             selectedPeriod = selectedPeriod,
             onSelectPeriod = { selectedPeriod = it },
@@ -409,6 +411,7 @@ private fun ManualGlucoseDialog(
 private fun StatsSummaryCard(
     stats: PeriodStats,
     prediction: TargetRangePrediction,
+    sensorRemainingMillis: Long?,
     settings: de.easybolus.data.settings.UserSettings,
     selectedPeriod: StatsPeriod,
     onSelectPeriod: (StatsPeriod) -> Unit,
@@ -428,7 +431,7 @@ private fun StatsSummaryCard(
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Kopfzeile: Umschalter (Heute / 24h) rechts, ohne "Statistik"-Überschrift
+            // Kopfzeile: Sensor-Restlaufzeit links + Umschalter (Heute / 24h) rechts
             val lowPct = stats.timeBelowPercent ?: 0.0
             val inPct = stats.timeInRangePercent ?: 0.0
             val highPct = stats.timeAbovePercent ?: 0.0
@@ -436,9 +439,52 @@ private fun StatsSummaryCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                if (sensorRemainingMillis != null) {
+                    val isExpired = sensorRemainingMillis <= 0L
+                    val isWarnSoon = !isExpired &&
+                        settings.sensorExpiryWarnHours > 0 &&
+                        sensorRemainingMillis <= settings.sensorExpiryWarnHours * 3600_000L
+                    val sensorText = if (isExpired) {
+                        stringResource(R.string.home_sensor_expired)
+                    } else {
+                        val totalMinutes = (sensorRemainingMillis / 60_000L).coerceAtLeast(0L)
+                        val days = (totalMinutes / (24 * 60)).toInt()
+                        val hours = ((totalMinutes % (24 * 60)) / 60).toInt()
+                        val mins = (totalMinutes % 60).toInt()
+                        if (days > 0) {
+                            stringResource(R.string.home_sensor_remaining_days, days, hours)
+                        } else {
+                            stringResource(R.string.home_sensor_remaining_hours, hours, mins)
+                        }
+                    }
+                    val sensorColor = when {
+                        isExpired -> BgLowRed
+                        isWarnSoon -> BgHighOrange
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Sensors,
+                            contentDescription = null,
+                            tint = sensorColor,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = sensorText,
+                            color = sensorColor,
+                            fontSize = 12.sp,
+                            fontWeight = if (isExpired || isWarnSoon) FontWeight.SemiBold else FontWeight.Medium
+                        )
+                    }
+                } else {
+                    Spacer(modifier = Modifier.width(1.dp))
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     listOf(StatsPeriod.TODAY, StatsPeriod.HOURS_24).forEach { period ->
                         val active = period == selectedPeriod

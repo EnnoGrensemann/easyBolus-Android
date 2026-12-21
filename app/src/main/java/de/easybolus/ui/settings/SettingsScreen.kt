@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Sensors
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.TrackChanges
 import androidx.compose.material.icons.filled.Vaccines
 import androidx.compose.material3.Button
@@ -118,7 +119,8 @@ enum class SettingsCategory {
     NOTIFICATIONS,
     SENSOR,
     BACKUP,
-    NERDS
+    NERDS,
+    UPDATE
 }
 
 @Composable
@@ -245,6 +247,15 @@ fun SettingsScreen(
     }
     var backupReminderIntervalDays by remember(settings) {
         mutableIntStateOf(settings.backupReminderIntervalDays)
+    }
+    var sensorDurationDays by remember(settings) {
+        mutableIntStateOf(settings.sensorDurationDays)
+    }
+    var sensorDurationCustomText by remember(settings) {
+        mutableStateOf(settings.sensorDurationDays.toString())
+    }
+    var sensorExpiryWarnHours by remember(settings) {
+        mutableIntStateOf(settings.sensorExpiryWarnHours)
     }
     var healthConnectStatus by remember {
         mutableStateOf(HealthConnectStatus.UNAVAILABLE)
@@ -464,6 +475,7 @@ fun SettingsScreen(
         SettingsCategory.SENSOR -> stringResource(R.string.settings_sensor_title)
         SettingsCategory.BACKUP -> stringResource(R.string.settings_backup_title)
         SettingsCategory.NERDS -> stringResource(R.string.settings_nerds_title)
+        SettingsCategory.UPDATE -> stringResource(R.string.settings_update_title)
     }
 
     Column(
@@ -630,66 +642,20 @@ fun SettingsScreen(
                     onClick = { activeCategory = SettingsCategory.NERDS }
                 )
 
-                Spacer(modifier = Modifier.height(6.dp))
-
-                SettingsDetailCard {
-                    Text(
-                        text = stringResource(R.string.update_section_title),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = stringResource(R.string.update_current_version, updateUiState?.currentVersionName ?: versionName),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    val availableRelease = updateUiState?.availableRelease
-                    if (availableRelease != null) {
-                        Text(
-                            text = stringResource(R.string.update_available_badge, availableRelease.versionName),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Button(
-                            onClick = onTriggerUpdateInstall,
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(stringResource(R.string.update_dialog_download_install))
-                        }
+                val availableRelease = updateUiState?.availableRelease
+                val currentVer = updateUiState?.currentVersionName ?: versionName
+                SettingsCategoryRow(
+                    icon = Icons.Default.SystemUpdate,
+                    iconBg = if (isDark) Color(0xFF27374A) else Color(0xFFDCE8F8),
+                    iconTint = if (isDark) Color(0xFF9AC2F4) else Color(0xFF2B5C94),
+                    title = stringResource(R.string.settings_update_title),
+                    subtitle = if (availableRelease != null) {
+                        stringResource(R.string.settings_update_summary_available, currentVer, availableRelease.versionName)
                     } else {
-                        if (updateUiState?.lastResultUpToDate == true) {
-                            Text(
-                                text = stringResource(R.string.update_up_to_date),
-                                fontSize = 12.sp,
-                                color = BgInRangeGreen
-                            )
-                        }
-                        if (!updateUiState?.lastError.isNullOrBlank()) {
-                            Text(
-                                text = stringResource(R.string.update_error_fmt, updateUiState?.lastError.orEmpty()),
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        }
-                        OutlinedButton(
-                            onClick = onCheckForUpdates,
-                            enabled = updateUiState?.isChecking != true,
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                if (updateUiState?.isChecking == true) {
-                                    stringResource(R.string.update_checking)
-                                } else {
-                                    stringResource(R.string.update_check_btn)
-                                }
-                            )
-                        }
-                    }
-                }
+                        stringResource(R.string.settings_update_summary_current, currentVer)
+                    },
+                    onClick = { activeCategory = SettingsCategory.UPDATE }
+                )
 
                 Spacer(modifier = Modifier.height(8.dp))
             }
@@ -1498,6 +1464,137 @@ fun SettingsScreen(
                                 steps = 9
                             )
                         }
+
+                        SettingsDetailCard {
+                            Text(
+                                text = stringResource(R.string.settings_sensor_expiry_title),
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 16.sp
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_sensor_expiry_desc),
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
+                            val dateTimeFmt = remember { SimpleDateFormat("dd.MM.yyyy, HH:mm", locale) }
+                            if (settings.sensorStartedAtMillis > 0L) {
+                                val startStr = dateTimeFmt.format(Date(settings.sensorStartedAtMillis))
+                                val endMillis = settings.sensorStartedAtMillis + sensorDurationDays.coerceIn(1, 30) * 24L * 3600_000L
+                                val endStr = dateTimeFmt.format(Date(endMillis))
+                                Text(
+                                    text = stringResource(R.string.settings_sensor_started_at, startStr),
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_sensor_ends_at, endStr),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            } else {
+                                Text(
+                                    text = stringResource(R.string.settings_sensor_not_detected),
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
+
+                            Text(
+                                text = stringResource(R.string.settings_sensor_duration_label),
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 14.sp
+                            )
+                            val presets = listOf(10, 14, 15)
+                            val isCustomDuration = sensorDurationDays !in presets
+                            var customExpanded by remember(settings.sensorDurationDays) {
+                                mutableStateOf(settings.sensorDurationDays !in presets)
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    presets.forEach { days ->
+                                        FilterChip(
+                                            selected = !customExpanded && sensorDurationDays == days,
+                                            onClick = {
+                                                customExpanded = false
+                                                sensorDurationDays = days
+                                                sensorDurationCustomText = days.toString()
+                                            },
+                                            label = { Text(stringResource(R.string.settings_sensor_duration_days_fmt, days)) }
+                                        )
+                                    }
+                                    FilterChip(
+                                        selected = customExpanded || isCustomDuration,
+                                        onClick = { customExpanded = true },
+                                        label = { Text(stringResource(R.string.settings_sensor_duration_custom)) }
+                                    )
+                                }
+                                if (customExpanded || isCustomDuration) {
+                                    OutlinedTextField(
+                                        value = sensorDurationCustomText,
+                                        onValueChange = { raw ->
+                                            val digits = raw.filter { it.isDigit() }
+                                            sensorDurationCustomText = digits
+                                            digits.toIntOrNull()?.let { parsed ->
+                                                sensorDurationDays = parsed.coerceIn(1, 30)
+                                            }
+                                        },
+                                        label = { Text(stringResource(R.string.settings_sensor_duration_label)) },
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
+
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
+
+                            Text(
+                                text = stringResource(R.string.settings_sensor_warn_label),
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 14.sp
+                            )
+                            val warnOptions = listOf(0, 1, 3, 6, 12, 24, 48)
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                warnOptions.chunked(4).forEach { rowItems ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        rowItems.forEach { hrs ->
+                                            FilterChip(
+                                                selected = sensorExpiryWarnHours == hrs,
+                                                onClick = {
+                                                    sensorExpiryWarnHours = hrs
+                                                    if (hrs > 0) ensureNotificationPermission()
+                                                },
+                                                label = {
+                                                    Text(
+                                                        text = if (hrs == 0) {
+                                                            stringResource(R.string.settings_sensor_warn_off)
+                                                        } else {
+                                                            stringResource(R.string.settings_sensor_warn_hours_fmt, hrs)
+                                                        },
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                },
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                        repeat(4 - rowItems.size) {
+                                            Spacer(modifier = Modifier.weight(1f))
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     SettingsCategory.BACKUP -> {
@@ -1852,13 +1949,83 @@ fun SettingsScreen(
                         }
                     }
 
+                    SettingsCategory.UPDATE -> {
+                        SettingsDetailCard {
+                            Text(
+                                text = stringResource(R.string.update_section_title),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.update_current_version,
+                                    updateUiState?.currentVersionName ?: versionName
+                                ),
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            val availableRelease = updateUiState?.availableRelease
+                            if (availableRelease != null) {
+                                Text(
+                                    text = stringResource(R.string.update_available_badge, availableRelease.versionName),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Button(
+                                    onClick = onTriggerUpdateInstall,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(stringResource(R.string.update_dialog_download_install))
+                                }
+                            } else {
+                                if (updateUiState?.lastResultUpToDate == true) {
+                                    Text(
+                                        text = stringResource(R.string.update_up_to_date),
+                                        fontSize = 12.sp,
+                                        color = BgInRangeGreen
+                                    )
+                                }
+                                if (!updateUiState?.lastError.isNullOrBlank()) {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.update_error_fmt,
+                                            updateUiState?.lastError.orEmpty()
+                                        ),
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = onCheckForUpdates,
+                                    enabled = updateUiState?.isChecking != true,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        if (updateUiState?.isChecking == true) {
+                                            stringResource(R.string.update_checking)
+                                        } else {
+                                            stringResource(R.string.update_check_btn)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     null -> Unit
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
             }
 
-            if (activeCategory != SettingsCategory.BACKUP && activeCategory != SettingsCategory.NERDS) {
+            if (activeCategory != SettingsCategory.BACKUP &&
+                activeCategory != SettingsCategory.NERDS &&
+                activeCategory != SettingsCategory.UPDATE
+            ) {
                 Surface(
                     color = MaterialTheme.colorScheme.surface,
                     tonalElevation = 2.dp

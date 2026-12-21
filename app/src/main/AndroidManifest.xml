@@ -101,6 +101,15 @@
             android:name=".notification.NotificationGroupDismissReceiver"
             android:exported="false" />
 
+        <!-- Sensor-Ablauf-Benachrichtigungen (Vorwarnung & Ablauf) -->
+        <receiver
+            android:name=".notification.SensorExpiryReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
         <!-- FileProvider für CSV- & JSON-Export -->
         <provider
             android:name="androidx.core.content.FileProvider"

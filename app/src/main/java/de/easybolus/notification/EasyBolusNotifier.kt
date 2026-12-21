@@ -45,12 +45,14 @@ object EasyBolusNotifier {
     const val CHANNEL_SPLIT_REMINDER = "easybolus_split_reminder"
     const val CHANNEL_BASAL_REMINDER = "easybolus_basal_reminder"
     const val CHANNEL_BACKUP_REMINDER = "easybolus_backup_reminder"
+    const val CHANNEL_SENSOR_EXPIRY = "easybolus_sensor_expiry"
 
     const val GROUP_GLUCOSE = "group_glucose"
     const val GROUP_CORRECTION = "group_correction"
     const val GROUP_BOLUS = "group_bolus"
     const val GROUP_BASAL = "group_basal"
     const val GROUP_BACKUP = "group_backup"
+    const val GROUP_SENSOR = "group_sensor"
 
     private const val NOTIF_ID_PERSISTENT = 1001
     private const val NOTIF_ID_PERSISTENT_SUMMARY = 1101
@@ -59,13 +61,15 @@ object EasyBolusNotifier {
     const val NOTIF_ID_SPLIT_SUMMARY = 2099
     const val NOTIF_ID_BASAL_SUMMARY = 3150
     const val NOTIF_ID_BACKUP_SUMMARY = 3250
+    const val NOTIF_ID_SENSOR_SUMMARY = 3350
 
     private val ALL_GROUP_SUMMARIES = listOf(
         GROUP_GLUCOSE to NOTIF_ID_PERSISTENT_SUMMARY,
         GROUP_CORRECTION to NOTIF_ID_CORRECTION_SUMMARY,
         GROUP_BOLUS to NOTIF_ID_SPLIT_SUMMARY,
         GROUP_BASAL to NOTIF_ID_BASAL_SUMMARY,
-        GROUP_BACKUP to NOTIF_ID_BACKUP_SUMMARY
+        GROUP_BACKUP to NOTIF_ID_BACKUP_SUMMARY,
+        GROUP_SENSOR to NOTIF_ID_SENSOR_SUMMARY
     )
 
     private const val PREFS_NAME = "easybolus_alert_state"
@@ -122,11 +126,19 @@ object EasyBolusNotifier {
             context.getString(R.string.notif_channel_backup),
             NotificationManager.IMPORTANCE_DEFAULT
         )
+        val sensorChannel = NotificationChannel(
+            CHANNEL_SENSOR_EXPIRY,
+            context.getString(R.string.notif_channel_sensor),
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            enableVibration(true)
+        }
         nm.createNotificationChannel(persistentChannel)
         nm.createNotificationChannel(correctionChannel)
         nm.createNotificationChannel(splitChannel)
         nm.createNotificationChannel(basalChannel)
         nm.createNotificationChannel(backupChannel)
+        nm.createNotificationChannel(sensorChannel)
     }
 
     fun resetCorrectionTimerOnBolus(context: Context) {

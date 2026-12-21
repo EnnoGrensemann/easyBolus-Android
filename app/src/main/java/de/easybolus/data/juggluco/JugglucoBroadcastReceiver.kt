@@ -25,13 +25,21 @@ class JugglucoBroadcastReceiver : BroadcastReceiver() {
         }
 
         JugglucoRawLogStore.append(context, intent)
+        val sensorStartedAt = extractSensorStartedAt(intent)
         val extras = extractExtras(intent)
         val reading = JugglucoBroadcastParser.parse(extras) ?: return
 
         val pendingResult = goAsync()
         scope.launch {
             try {
-                if (SettingsRepository(context).isJugglucoEnabled()) {
+                val repo = SettingsRepository(context)
+                if (repo.isJugglucoEnabled()) {
+                    if (sensorStartedAt != null && repo.updateSensorStartedAtIfNewer(sensorStartedAt)) {
+                        de.easybolus.notification.SensorExpiryScheduler.scheduleNext(
+                            context = context,
+                            settings = repo.getCurrentSettings()
+                        )
+                    }
                     EasyBolusDatabase.getInstance(context).dao().insertGlucoseReading(reading)
                     EasyBolusNotifier.refreshAll(context, evaluateCorrection = true)
                 }
@@ -39,6 +47,17 @@ class JugglucoBroadcastReceiver : BroadcastReceiver() {
                 pendingResult.finish()
             }
         }
+    }
+
+    private fun extractSensorStartedAt(intent: Intent): Long? {
+        val raw = intent.extras?.let { bundle ->
+            if (bundle.containsKey("com.eveningoutpost.dexdrip.Extras.SensorStartedAt")) {
+                @Suppress("DEPRECATION")
+                readLong(bundle.get("com.eveningoutpost.dexdrip.Extras.SensorStartedAt"))
+            } else null
+        } ?: return null
+        if (raw <= 0L) return null
+        return if (raw < 10_000_000_000L) raw * 1000L else raw
     }
 
     private fun extractExtras(intent: Intent): JugglucoBroadcastParser.RawBroadcastExtras {

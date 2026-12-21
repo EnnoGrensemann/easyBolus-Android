@@ -389,4 +389,26 @@
     <string name="pred_staying_below">Below target range (%1$s) – no rise in sight</string>
     <string name="reports_total_bolus">Total Bolus</string>
     <string name="reports_total_carbs">Total Carbs</string>
+    <string name="settings_update_title">App Update</string>
+    <string name="settings_update_summary_current">v%1$s · Up to date</string>
+    <string name="settings_update_summary_available">v%1$s · Update to v%2$s available</string>
+    <string name="settings_sensor_expiry_title">Sensor Duration &amp; Expiry</string>
+    <string name="settings_sensor_expiry_desc">Calculates sensor end time from Juggluco start timestamp and reminds you before expiry.</string>
+    <string name="settings_sensor_started_at">Sensor started: %1$s</string>
+    <string name="settings_sensor_ends_at">Estimated end: %1$s</string>
+    <string name="settings_sensor_not_detected">No sensor start time received from Juggluco yet.</string>
+    <string name="settings_sensor_duration_label">Sensor duration (days)</string>
+    <string name="settings_sensor_duration_days_fmt">%1$d days</string>
+    <string name="settings_sensor_duration_custom">Custom</string>
+    <string name="settings_sensor_warn_label">Pre-expiry reminder</string>
+    <string name="settings_sensor_warn_off">Off</string>
+    <string name="settings_sensor_warn_hours_fmt">%1$d h</string>
+    <string name="home_sensor_remaining_days">Sensor: %1$dd %2$dh left</string>
+    <string name="home_sensor_remaining_hours">Sensor: %1$dh %2$dm left</string>
+    <string name="home_sensor_expired">Sensor expired</string>
+    <string name="notif_channel_sensor">Sensor Expiry</string>
+    <string name="notif_sensor_warn_title">Sensor expiring soon</string>
+    <string name="notif_sensor_warn_body">Your current sensor ends in about %1$d h (%2$s).</string>
+    <string name="notif_sensor_expired_title">Sensor expired</string>
+    <string name="notif_sensor_expired_body">The configured sensor duration has ended (%1$s). Please replace your sensor.</string>
 </resources>

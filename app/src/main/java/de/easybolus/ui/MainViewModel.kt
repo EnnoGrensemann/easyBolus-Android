@@ -80,6 +80,7 @@ data class HomeUiState(
         PredictionStatus.UNKNOWN,
         PredictionKind.NO_DATA
     ),
+    val sensorRemainingMillis: Long? = null,
     val activityBuckets: List<ActivityBucket> = emptyList(),
     val workouts: List<WorkoutMarker> = emptyList(),
     val recentActivitySummary: RecentActivitySummary = RecentActivitySummary()
@@ -129,6 +130,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
 
     init {
+        val rawEntries = JugglucoRawLogStore.ensureLoaded(application)
+        viewModelScope.launch {
+            val existing = settingsRepo.getCurrentSettings()
+            if (existing.sensorStartedAtMillis <= 0L) {
+                val rawStart = rawEntries.firstNotNullOfOrNull { entry ->
+                    entry.extras["com.eveningoutpost.dexdrip.Extras.SensorStartedAt"]?.toLongOrNull()
+                }
+                if (rawStart != null && rawStart > 0L) {
+                    val normalized = if (rawStart < 10_000_000_000L) rawStart * 1000L else rawStart
+                    if (settingsRepo.updateSensorStartedAtIfNewer(normalized)) {
+                        de.easybolus.notification.SensorExpiryScheduler.scheduleNext(
+                            context = application,
+                            settings = settingsRepo.getCurrentSettings()
+                        )
+                    }
+                }
+            }
+        }
         viewModelScope.launch {
             settingsRepo.settingsFlow
                 .map { it.healthConnectEnabled }
@@ -235,6 +254,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             carbRatio = settings.carbRatio
         )
 
+        val sensorRemaining = if (settings.jugglucoEnabled && settings.sensorStartedAtMillis > 0L) {
+            (settings.sensorStartedAtMillis + settings.sensorDurationDays * 24L * 3600_000L) - now
+        } else {
+            null
+        }
+
         HomeUiState(
             latestGlucose = latest,
             latestDeltaMgDl = latestDelta,
@@ -248,6 +273,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             hasJugglucoData = hasJuggluco,
             statsByPeriod = statsMap,
             targetRangePrediction = prediction,
+            sensorRemainingMillis = sensorRemaining,
             activityBuckets = if (settings.healthConnectEnabled) health.activityBuckets else emptyList(),
             workouts = if (settings.healthConnectEnabled) health.workouts else emptyList(),
             recentActivitySummary = if (settings.healthConnectEnabled) health.recentSummary else RecentActivitySummary()
@@ -574,6 +600,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 skipToday = false
             )
             de.easybolus.notification.BackupReminderScheduler.scheduleNext(
+                context = getApplication(),
+                settings = newSettings
+            )
+            de.easybolus.notification.SensorExpiryScheduler.scheduleNext(
                 context = getApplication(),
                 settings = newSettings
             )
