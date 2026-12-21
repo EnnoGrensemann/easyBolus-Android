@@ -80,13 +80,15 @@ object AppUpdateChecker {
             }
         }
         val apkUrl = bestApkUrl ?: return null
+        val releaseNotes = if (obj.isNull("body")) "" else obj.optString("body", "").trim()
+        val publishedAt = if (obj.isNull("published_at")) "" else obj.optString("published_at", "").trim()
         return AppUpdateRelease(
             versionName = versionName,
             tagName = tagName,
             apkUrl = apkUrl,
             apkSizeBytes = bestApkSize,
-            releaseNotes = obj.optString("body", "").trim(),
-            publishedAt = obj.optString("published_at", "").trim()
+            releaseNotes = releaseNotes,
+            publishedAt = publishedAt
         )
     }
 
