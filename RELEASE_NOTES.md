@@ -1,3 +1,1 @@
-- JSON-Backup (Export & Import) enthält nun alle 35 Einstellungen inkl. Basal-Zeitplan, Health Connect, Sensor-Laufzeit, Backup-Erinnerung und Zielbereich-Anzeige
-- Beim Import eines Voll-Backups werden alle Erinnerungs-Timer (Basal, Backup, Sensor-Ablauf) automatisch neu geplant
-- Änderungen in den Einstellungs-Kategorien werden beim Zurück-Tippen automatisch gespeichert
+- Fix: Sensorlaufzeit und Vorwarnzeit werden in den Einstellungen nun zuverlässig gespeichert

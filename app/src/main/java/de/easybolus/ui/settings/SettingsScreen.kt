@@ -343,7 +343,9 @@ fun SettingsScreen(
             activityChartMode = activityChartMode,
             glucoseRangeDisplayMode = glucoseRangeDisplayMode,
             backupReminderEnabled = backupReminderEnabled,
-            backupReminderIntervalDays = backupReminderIntervalDays
+            backupReminderIntervalDays = backupReminderIntervalDays,
+            sensorDurationDays = sensorDurationDays.coerceIn(1, 30),
+            sensorExpiryWarnHours = sensorExpiryWarnHours.coerceIn(0, 72)
         )
     }
 
