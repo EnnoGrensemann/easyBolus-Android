@@ -1,11 +1,8 @@
 package de.easybolus.domain
 
 import de.easybolus.data.local.GlucoseReadingEntity
-import de.easybolus.data.local.GlucoseSource
 import de.easybolus.data.local.TrendArrow
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TargetRangePredictorTest {
@@ -15,7 +12,7 @@ class TargetRangePredictorTest {
             timestampMillis = now - minsAgo * 60_000L,
             mgDl = mgDl,
             trendArrow = TrendArrow.FLAT,
-            source = GlucoseSource.JUGGLUCO
+            source = "Juggluco"
         )
 
     @Test
