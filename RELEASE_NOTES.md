@@ -1,3 +1,2 @@
-- Einheitliche flache Pill-Chips ohne Rahmen und ohne eckigen Klick-Effekt in der gesamten App
-- Dashboard: neue Überschrift "Übersicht", kompaktere Chart-Card (~65 % Höhe) und mehr Platz für den Schritte-Chart
-- Einheitliche Überschrift-Höhe auf allen 4 Tabs (CSV-Export aus Tagebuch-Header entfernt, weiterhin in Einstellungen)
+- Prognose-Meldungen sind jetzt kurz und einzeilig (mit Grenzwerten wie "< 70" / "> 180")
+- Hauptchart behält feste Größe; separater Schritte-Chart hängt sich darunter an

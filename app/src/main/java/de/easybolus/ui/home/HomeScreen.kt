@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Grain
@@ -50,6 +52,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.easybolus.R
@@ -97,6 +100,7 @@ fun HomeScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
+            .verticalScroll(rememberScrollState())
     ) {
         // Einheitliche Kopfzeile
         Row(
@@ -276,19 +280,19 @@ fun HomeScreen(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // 3. Dual-Axis Chart (kompakte ~65 % Höhe, damit unten Platz bleibt)
+        // 3. Dual-Axis Chart (feste Größe für Hauptchart; Schritte hängen sich unten dran)
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             shape = RoundedCornerShape(20.dp),
             modifier = Modifier
-                .weight(0.65f)
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)
         ) {
             if (uiState.chartReadings.isEmpty() && uiState.chartEntries.isEmpty()) {
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
+                        .fillMaxWidth()
+                        .height(280.dp)
                         .padding(24.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -310,7 +314,7 @@ fun HomeScreen(
                 val showSeparate = hasActivityData &&
                     uiState.settings.activityChartMode == ActivityChartMode.SEPARATE
 
-                Column(modifier = Modifier.fillMaxSize()) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     GlucoseDualAxisChart(
                         readings = uiState.chartReadings,
                         entries = uiState.chartEntries,
@@ -321,8 +325,8 @@ fun HomeScreen(
                         showActivityInside = !showSeparate,
                         viewport = chartViewport,
                         modifier = Modifier
-                            .weight(if (showSeparate) 0.68f else 1f)
                             .fillMaxWidth()
+                            .height(280.dp)
                             .padding(horizontal = 4.dp, vertical = 4.dp)
                     )
                     if (showSeparate) {
@@ -336,7 +340,7 @@ fun HomeScreen(
                             viewport = chartViewport,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .weight(0.32f)
+                                .height(100.dp)
                                 .padding(horizontal = 4.dp, vertical = 2.dp)
                         )
                     }
@@ -344,7 +348,7 @@ fun HomeScreen(
             }
         }
 
-        Spacer(modifier = Modifier.weight(0.35f))
+        Spacer(modifier = Modifier.height(24.dp))
     }
 
     if (showManualBgDialog) {
@@ -592,7 +596,8 @@ private fun PredictionBanner(
     val boundaryText = prediction.boundaryMgDl?.let {
         GlucoseFormatter.formatValue(it, unit, locale)
     } ?: ""
-    val rangeText = "${GlucoseFormatter.formatValue(targetMinMgDl, unit, locale)}–${GlucoseFormatter.formatValue(targetMaxMgDl, unit, locale)}"
+    val minText = GlucoseFormatter.formatValue(targetMinMgDl, unit, locale)
+    val maxText = GlucoseFormatter.formatValue(targetMaxMgDl, unit, locale)
 
     val text = when (prediction.kind) {
         PredictionKind.NO_DATA -> stringResource(R.string.pred_no_data)
@@ -619,14 +624,14 @@ private fun PredictionBanner(
             prediction.minutesToBoundary ?: 0,
             timeStr
         )
-        PredictionKind.STAYING_ABOVE -> stringResource(R.string.pred_staying_above, rangeText)
+        PredictionKind.STAYING_ABOVE -> stringResource(R.string.pred_staying_above, maxText)
         PredictionKind.REACHING_FROM_LOW -> stringResource(
             R.string.pred_reaching_from_low,
             boundaryText,
             prediction.minutesToBoundary ?: 0,
             timeStr
         )
-        PredictionKind.STAYING_BELOW -> stringResource(R.string.pred_staying_below, rangeText)
+        PredictionKind.STAYING_BELOW -> stringResource(R.string.pred_staying_below, minText)
     }
 
     val isImminentLow = prediction.kind == PredictionKind.LEAVING_LOW &&
@@ -663,6 +668,8 @@ private fun PredictionBanner(
                 color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
         }
