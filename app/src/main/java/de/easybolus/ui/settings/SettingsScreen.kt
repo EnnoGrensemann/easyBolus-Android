@@ -10,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +33,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -91,6 +93,7 @@ import de.easybolus.R
 import de.easybolus.data.health.HealthConnectManager
 import de.easybolus.data.health.HealthConnectStatus
 import de.easybolus.data.juggluco.JugglucoRawEntry
+import de.easybolus.data.settings.AccentColorOption
 import de.easybolus.data.settings.ActivityChartMode
 import de.easybolus.data.settings.GlucoseRangeDisplayMode
 import de.easybolus.data.settings.BasalDaySchedule
@@ -164,6 +167,7 @@ fun SettingsScreen(
 
     var glucoseUnit by remember(settings) { mutableStateOf(settings.glucoseUnit) }
     var themeMode by remember(settings) { mutableStateOf(settings.themeMode) }
+    var accentColor by remember(settings) { mutableStateOf(settings.accentColor) }
     var widgetTransparency by remember(settings) { mutableIntStateOf(settings.widgetTransparencyPercent) }
     var jugglucoEnabled by remember(settings) { mutableStateOf(settings.jugglucoEnabled) }
 
@@ -345,7 +349,8 @@ fun SettingsScreen(
             backupReminderEnabled = backupReminderEnabled,
             backupReminderIntervalDays = backupReminderIntervalDays,
             sensorDurationDays = sensorDurationDays.coerceIn(1, 30),
-            sensorExpiryWarnHours = sensorExpiryWarnHours.coerceIn(0, 72)
+            sensorExpiryWarnHours = sensorExpiryWarnHours.coerceIn(0, 72),
+            accentColor = accentColor
         )
     }
 
@@ -492,35 +497,38 @@ fun SettingsScreen(
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
     ) {
-        // Schlichte Android-/Pixel-Kopfzeile mit Zurück-Pfeil
+        // Einheitliche Kopfzeile (Zurück-Pfeil nur in Unterkategorien)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .padding(
+                    start = if (activeCategory != null) 8.dp else 16.dp,
+                    end = 16.dp,
+                    top = 12.dp,
+                    bottom = 4.dp
+                ),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(
-                onClick = {
-                    if (activeCategory != null) {
+            if (activeCategory != null) {
+                IconButton(
+                    onClick = {
                         if (isEditableCategory(activeCategory)) {
                             onSaveSettings(buildCurrentSettings())
                         }
                         activeCategory = null
-                    } else {
-                        onBack()
                     }
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.reports_back_cd),
+                        tint = MaterialTheme.colorScheme.onBackground
+                    )
                 }
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.reports_back_cd),
-                    tint = MaterialTheme.colorScheme.onBackground
-                )
+                Spacer(modifier = Modifier.width(4.dp))
             }
-            Spacer(modifier = Modifier.width(4.dp))
             Text(
                 text = topTitle,
-                fontSize = 22.sp,
+                fontSize = 24.sp,
                 fontWeight = FontWeight.Normal,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
@@ -702,9 +710,64 @@ fun SettingsScreen(
                                     FilterChip(
                                         selected = themeMode == mode,
                                         onClick = { themeMode = mode },
-                                        label = { Text(modeLabel) }
+                                        label = { Text(modeLabel) },
+                                        shape = RoundedCornerShape(50)
                                     )
                                 }
+                            }
+
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
+
+                            Text(
+                                text = "Akzentfarbe",
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 14.sp
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                FilterChip(
+                                    selected = accentColor == AccentColorOption.SYSTEM,
+                                    onClick = { accentColor = AccentColorOption.SYSTEM },
+                                    label = { Text(AccentColorOption.SYSTEM.label) },
+                                    shape = RoundedCornerShape(50)
+                                )
+                                AccentColorOption.entries
+                                    .filter { it != AccentColorOption.SYSTEM }
+                                    .forEach { option ->
+                                        val swatchColor = Color(option.colorHex ?: 0xFF1A73E8L)
+                                        val selected = accentColor == option
+                                        Box(
+                                            modifier = Modifier
+                                                .size(28.dp)
+                                                .clip(CircleShape)
+                                                .background(swatchColor)
+                                                .then(
+                                                    if (selected) {
+                                                        Modifier.border(
+                                                            2.dp,
+                                                            MaterialTheme.colorScheme.onSurface,
+                                                            CircleShape
+                                                        )
+                                                    } else {
+                                                        Modifier
+                                                    }
+                                                )
+                                                .clickable { accentColor = option },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (selected) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Check,
+                                                    contentDescription = option.label,
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+                                    }
                             }
 
                             HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))

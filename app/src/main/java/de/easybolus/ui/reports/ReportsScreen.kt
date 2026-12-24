@@ -123,14 +123,14 @@ fun ReportsScreen(
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
     ) {
-        // Schlichte transparente Kopfzeile (Google Material You Stil)
+        // Einheitliche schlichte Kopfzeile
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
                     start = if (onBack != null) 8.dp else 16.dp,
                     end = 16.dp,
-                    top = 8.dp,
+                    top = 12.dp,
                     bottom = 4.dp
                 ),
             verticalAlignment = Alignment.CenterVertically
@@ -147,8 +147,8 @@ fun ReportsScreen(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.reports_title),
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Normal,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(

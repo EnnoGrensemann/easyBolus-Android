@@ -1,3 +1,3 @@
-- Neue angedockte Navigationsleiste mit Einstellungen-Tab und mittig herausragendem "+"-Button für Einträge
-- Zahnrad-Icon oben rechts und separater "+ Eintrag"-Button unten rechts auf dem Dashboard entfernt
-- Dark-Mode-Farben angepasst: dunklerer Hintergrund mit leicht helleren, abgesetzten Cards und Navigationsleiste
+- Lücke/Balken über der Navigationsleiste entfernt
+- Akzentfarbe unter "Darstellung" frei wählbar (Systemfarbe oder 7 Farbpresets)
+- Einheitliche Überschriften & Design-Abstände (ohne Zurück-Pfeil auf der Einstellungs-Hauptseite, mit Tagebuch-Überschrift und mehr Luft in der TIR-Card)

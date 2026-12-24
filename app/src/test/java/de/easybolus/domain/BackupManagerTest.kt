@@ -1,5 +1,6 @@
 package de.easybolus.domain
 
+import de.easybolus.data.settings.AccentColorOption
 import de.easybolus.data.settings.ActivityChartMode
 import de.easybolus.data.settings.BasalDaySchedule
 import de.easybolus.data.settings.CarbFactorMode
@@ -15,7 +16,7 @@ import org.junit.Test
 class BackupManagerTest {
 
     @Test
-    fun `serializeSettings and deserializeSettings preserve all 35 UserSettings fields`() {
+    fun `serializeSettings and deserializeSettings preserve all 36 UserSettings fields`() {
         val customSchedule = (1..7).associateWith { day ->
             BasalDaySchedule(enabled = day % 2 == 1, hour = (6 + day) % 24, minute = day * 5)
         }
@@ -54,7 +55,8 @@ class BackupManagerTest {
             lastBackupTimestampMillis = 1_797_800_000_000L,
             sensorDurationDays = 15,
             sensorExpiryWarnHours = 12,
-            sensorStartedAtMillis = 1_797_799_387_000L
+            sensorStartedAtMillis = 1_797_799_387_000L,
+            accentColor = AccentColorOption.TEAL
         )
 
         val json = BackupManager.serializeSettings(original)

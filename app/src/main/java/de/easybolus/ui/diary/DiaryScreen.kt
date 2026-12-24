@@ -140,33 +140,20 @@ fun DiaryScreen(
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
     ) {
-        // Obere Filter-Zeile + CSV-Export (kein farbiger Header, kein Add-Button)
+        // Einheitliche Kopfzeile (Tagebuch + Export)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
+                .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FilterChip(
-                    selected = activeFilter == null,
-                    onClick = { activeFilter = null },
-                    label = { Text(stringResource(R.string.filter_all)) }
-                )
-                DiaryEntryType.entries.filter { it != DiaryEntryType.NOTE }.forEach { type ->
-                    FilterChip(
-                        selected = activeFilter == type,
-                        onClick = { activeFilter = if (activeFilter == type) null else type },
-                        label = { Text(diaryTypeLabel(type)) }
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = stringResource(R.string.nav_diary),
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Normal,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f)
+            )
             IconButton(
                 onClick = onExportCsv,
                 enabled = entries.isNotEmpty()
@@ -175,6 +162,30 @@ fun DiaryScreen(
                     imageVector = Icons.Default.FileDownload,
                     contentDescription = stringResource(R.string.diary_export_cd),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        // Filter-Pills (voll abgerundet nach DESIGN.md)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = activeFilter == null,
+                onClick = { activeFilter = null },
+                label = { Text(stringResource(R.string.filter_all)) },
+                shape = RoundedCornerShape(50)
+            )
+            DiaryEntryType.entries.filter { it != DiaryEntryType.NOTE }.forEach { type ->
+                FilterChip(
+                    selected = activeFilter == type,
+                    onClick = { activeFilter = if (activeFilter == type) null else type },
+                    label = { Text(diaryTypeLabel(type)) },
+                    shape = RoundedCornerShape(50)
                 )
             }
         }

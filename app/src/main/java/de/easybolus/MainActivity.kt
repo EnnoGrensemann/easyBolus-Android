@@ -189,7 +189,10 @@ private fun EasyBolusRoot(
         onDispose {}
     }
 
-    EasyBolusTheme(themeMode = settings.themeMode) {
+    EasyBolusTheme(
+        themeMode = settings.themeMode,
+        accentColor = settings.accentColor
+    ) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             bottomBar = {
@@ -200,7 +203,7 @@ private fun EasyBolusRoot(
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-                        shadowElevation = 8.dp,
+                        shadowElevation = 0.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -265,9 +268,9 @@ private fun EasyBolusRoot(
                     Surface(
                         onClick = { showBolusSheet = true },
                         shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFF1A73E8),
-                        contentColor = Color.White,
-                        shadowElevation = 6.dp,
+                        color = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        shadowElevation = 4.dp,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .navigationBarsPadding()
@@ -285,7 +288,8 @@ private fun EasyBolusRoot(
                 }
             }
         ) { innerPadding ->
-            val bottomModifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding())
+            val contentBottomPadding = (innerPadding.calculateBottomPadding() - 16.dp).coerceAtLeast(0.dp)
+            val bottomModifier = Modifier.padding(bottom = contentBottomPadding)
             when (currentScreen) {
                 AppScreen.HOME -> HomeScreen(
                     uiState = homeState,

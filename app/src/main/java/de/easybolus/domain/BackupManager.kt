@@ -194,6 +194,7 @@ object BackupManager {
         put("sensorDurationDays", s.sensorDurationDays)
         put("sensorExpiryWarnHours", s.sensorExpiryWarnHours)
         put("sensorStartedAtMillis", s.sensorStartedAtMillis)
+        put("accentColor", s.accentColor.name)
     }
 
     private fun jsonToSettings(obj: JSONObject): UserSettings {
@@ -257,7 +258,10 @@ object BackupManager {
             lastBackupTimestampMillis = obj.optLong("lastBackupTimestampMillis", 0L).coerceAtLeast(0L),
             sensorDurationDays = obj.optInt("sensorDurationDays", 14).coerceIn(1, 30),
             sensorExpiryWarnHours = obj.optInt("sensorExpiryWarnHours", 24).coerceIn(0, 72),
-            sensorStartedAtMillis = obj.optLong("sensorStartedAtMillis", 0L).coerceAtLeast(0L)
+            sensorStartedAtMillis = obj.optLong("sensorStartedAtMillis", 0L).coerceAtLeast(0L),
+            accentColor = de.easybolus.data.settings.AccentColorOption.entries
+                .firstOrNull { it.name == obj.optString("accentColor") }
+                ?: de.easybolus.data.settings.AccentColorOption.SYSTEM
         )
     }
 }

@@ -48,6 +48,17 @@ enum class GlucoseRangeDisplayMode {
     NONE
 }
 
+enum class AccentColorOption(val label: String, val colorHex: Long?) {
+    SYSTEM("System", null),
+    BLUE("Blau", 0xFF1A73E8),
+    TEAL("Türkis", 0xFF00897B),
+    GREEN("Grün", 0xFF2E7D32),
+    INDIGO("Indigo", 0xFF3F51B5),
+    PURPLE("Lila", 0xFF7B1FA2),
+    ORANGE("Orange", 0xFFEF6C00),
+    RED("Rot", 0xFFD32F2F)
+}
+
 /**
  * Tageszeitplan für die Basal-Erinnerung.
  * @param enabled Ob an diesem Wochentag erinnert wird.
@@ -99,7 +110,8 @@ data class UserSettings(
     val lastBackupTimestampMillis: Long = 0L,
     val sensorDurationDays: Int = 14,
     val sensorExpiryWarnHours: Int = 24,
-    val sensorStartedAtMillis: Long = 0L
+    val sensorStartedAtMillis: Long = 0L,
+    val accentColor: AccentColorOption = AccentColorOption.SYSTEM
 ) {
     fun carbRatioForHour(hour: Int): Double {
         if (!useHourlyCarbRatio || hourlyCarbRatios.size != 24) return carbRatio
@@ -145,6 +157,7 @@ class SettingsRepository(private val context: Context) {
         val SENSOR_DURATION_DAYS = intPreferencesKey("sensor_duration_days")
         val SENSOR_EXPIRY_WARN_HOURS = intPreferencesKey("sensor_expiry_warn_hours")
         val SENSOR_STARTED_AT_MILLIS = androidx.datastore.preferences.core.longPreferencesKey("sensor_started_at_millis")
+        val ACCENT_COLOR = stringPreferencesKey("accent_color")
     }
 
     private fun parseBasalSchedule(raw: String?): Map<Int, BasalDaySchedule> {
@@ -231,7 +244,10 @@ class SettingsRepository(private val context: Context) {
             lastBackupTimestampMillis = prefs[Keys.LAST_BACKUP_TIMESTAMP_MILLIS] ?: 0L,
             sensorDurationDays = (prefs[Keys.SENSOR_DURATION_DAYS] ?: 14).coerceIn(1, 30),
             sensorExpiryWarnHours = (prefs[Keys.SENSOR_EXPIRY_WARN_HOURS] ?: 24).coerceIn(0, 72),
-            sensorStartedAtMillis = prefs[Keys.SENSOR_STARTED_AT_MILLIS] ?: 0L
+            sensorStartedAtMillis = prefs[Keys.SENSOR_STARTED_AT_MILLIS] ?: 0L,
+            accentColor = prefs[Keys.ACCENT_COLOR]
+                ?.let { raw -> AccentColorOption.entries.firstOrNull { it.name == raw } }
+                ?: AccentColorOption.SYSTEM
         )
     }
 
@@ -303,6 +319,7 @@ class SettingsRepository(private val context: Context) {
             if (settings.sensorStartedAtMillis > 0L) {
                 prefs[Keys.SENSOR_STARTED_AT_MILLIS] = settings.sensorStartedAtMillis
             }
+            prefs[Keys.ACCENT_COLOR] = settings.accentColor.name
         }
     }
 }
