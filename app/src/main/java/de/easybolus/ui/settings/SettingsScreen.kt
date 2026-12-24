@@ -106,6 +106,7 @@ import de.easybolus.data.update.AppUpdateUiState
 import de.easybolus.domain.BackupManager
 import de.easybolus.domain.CarbFactorFormatter
 import de.easybolus.domain.GlucoseFormatter
+import de.easybolus.ui.components.EasyBolusPillChip
 import de.easybolus.ui.theme.BgInRangeGreen
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -504,8 +505,8 @@ fun SettingsScreen(
                 .padding(
                     start = if (activeCategory != null) 8.dp else 16.dp,
                     end = 16.dp,
-                    top = 12.dp,
-                    bottom = 4.dp
+                    top = 10.dp,
+                    bottom = 10.dp
                 ),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -707,11 +708,10 @@ fun SettingsScreen(
                                         ThemeMode.LIGHT -> stringResource(R.string.theme_light)
                                         ThemeMode.DARK -> stringResource(R.string.theme_dark)
                                     }
-                                    FilterChip(
+                                    EasyBolusPillChip(
                                         selected = themeMode == mode,
                                         onClick = { themeMode = mode },
-                                        label = { Text(modeLabel) },
-                                        shape = RoundedCornerShape(50)
+                                        label = modeLabel
                                     )
                                 }
                             }
@@ -728,11 +728,10 @@ fun SettingsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                FilterChip(
+                                EasyBolusPillChip(
                                     selected = accentColor == AccentColorOption.SYSTEM,
                                     onClick = { accentColor = AccentColorOption.SYSTEM },
-                                    label = { Text(AccentColorOption.SYSTEM.label) },
-                                    shape = RoundedCornerShape(50)
+                                    label = AccentColorOption.SYSTEM.label
                                 )
                                 AccentColorOption.entries
                                     .filter { it != AccentColorOption.SYSTEM }
@@ -779,10 +778,10 @@ fun SettingsScreen(
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 GlucoseUnit.entries.forEach { u ->
-                                    FilterChip(
+                                    EasyBolusPillChip(
                                         selected = glucoseUnit == u,
                                         onClick = { switchDisplayUnit(u) },
-                                        label = { Text(GlucoseFormatter.unitLabel(u)) }
+                                        label = GlucoseFormatter.unitLabel(u)
                                     )
                                 }
                             }
@@ -812,15 +811,15 @@ fun SettingsScreen(
                                 fontSize = 14.sp
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(
+                                EasyBolusPillChip(
                                     selected = activityChartMode == ActivityChartMode.INTEGRATED,
                                     onClick = { activityChartMode = ActivityChartMode.INTEGRATED },
-                                    label = { Text(stringResource(R.string.settings_activity_chart_integrated)) }
+                                    label = stringResource(R.string.settings_activity_chart_integrated)
                                 )
-                                FilterChip(
+                                EasyBolusPillChip(
                                     selected = activityChartMode == ActivityChartMode.SEPARATE,
                                     onClick = { activityChartMode = ActivityChartMode.SEPARATE },
-                                    label = { Text(stringResource(R.string.settings_activity_chart_separate)) }
+                                    label = stringResource(R.string.settings_activity_chart_separate)
                                 )
                             }
 
@@ -831,23 +830,23 @@ fun SettingsScreen(
                                 fontWeight = FontWeight.Medium,
                                 fontSize = 14.sp
                             )
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    FilterChip(
+                                    EasyBolusPillChip(
                                         selected = glucoseRangeDisplayMode == GlucoseRangeDisplayMode.COLOR_DOT,
                                         onClick = { glucoseRangeDisplayMode = GlucoseRangeDisplayMode.COLOR_DOT },
-                                        label = { Text(stringResource(R.string.settings_glucose_range_dot)) }
+                                        label = stringResource(R.string.settings_glucose_range_dot)
                                     )
-                                    FilterChip(
+                                    EasyBolusPillChip(
                                         selected = glucoseRangeDisplayMode == GlucoseRangeDisplayMode.COLORED_TEXT,
                                         onClick = { glucoseRangeDisplayMode = GlucoseRangeDisplayMode.COLORED_TEXT },
-                                        label = { Text(stringResource(R.string.settings_glucose_range_text)) }
+                                        label = stringResource(R.string.settings_glucose_range_text)
                                     )
                                 }
-                                FilterChip(
+                                EasyBolusPillChip(
                                     selected = glucoseRangeDisplayMode == GlucoseRangeDisplayMode.NONE,
                                     onClick = { glucoseRangeDisplayMode = GlucoseRangeDisplayMode.NONE },
-                                    label = { Text(stringResource(R.string.settings_glucose_range_none)) }
+                                    label = stringResource(R.string.settings_glucose_range_none)
                                 )
                             }
                         }
@@ -874,10 +873,10 @@ fun SettingsScreen(
                                         CarbFactorMode.IE_PER_10G -> stringResource(R.string.factor_mode_ie_per_10g)
                                         CarbFactorMode.IE_PER_BE -> stringResource(R.string.factor_mode_ie_per_be)
                                     }
-                                    FilterChip(
+                                    EasyBolusPillChip(
                                         selected = carbFactorMode == mode,
                                         onClick = { switchCarbFactorMode(mode) },
-                                        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                        label = label
                                     )
                                 }
                             }
@@ -1038,10 +1037,10 @@ fun SettingsScreen(
                                         InsulinType.RAPID -> stringResource(R.string.insulin_rapid_short)
                                         InsulinType.ULTRA_RAPID -> stringResource(R.string.insulin_ultra_rapid_short)
                                     }
-                                    FilterChip(
+                                    EasyBolusPillChip(
                                         selected = insulinType == type,
                                         onClick = { insulinType = type },
-                                        label = { Text(typeLabel) }
+                                        label = typeLabel
                                     )
                                 }
                             }
@@ -1052,15 +1051,15 @@ fun SettingsScreen(
                                 fontSize = 14.sp
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(
+                                EasyBolusPillChip(
                                     selected = penStep == 0.5,
                                     onClick = { penStep = 0.5 },
-                                    label = { Text(stringResource(R.string.settings_pen_half)) }
+                                    label = stringResource(R.string.settings_pen_half)
                                 )
-                                FilterChip(
+                                EasyBolusPillChip(
                                     selected = penStep == 1.0,
                                     onClick = { penStep = 1.0 },
-                                    label = { Text(stringResource(R.string.settings_pen_full)) }
+                                    label = stringResource(R.string.settings_pen_full)
                                 )
                             }
 
@@ -1191,7 +1190,7 @@ fun SettingsScreen(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            FilterChip(
+                                            EasyBolusPillChip(
                                                 selected = daySchedule.enabled,
                                                 onClick = {
                                                     TimePickerDialog(
@@ -1206,7 +1205,9 @@ fun SettingsScreen(
                                                         true
                                                     ).show()
                                                 },
-                                                label = { Text(timeText, fontSize = 13.sp) }
+                                                label = timeText,
+                                                horizontalPadding = 12.dp,
+                                                verticalPadding = 6.dp
                                             )
                                             Switch(
                                                 checked = daySchedule.enabled,
@@ -1597,20 +1598,24 @@ fun SettingsScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     presets.forEach { days ->
-                                        FilterChip(
+                                        EasyBolusPillChip(
                                             selected = !customExpanded && sensorDurationDays == days,
                                             onClick = {
                                                 customExpanded = false
                                                 sensorDurationDays = days
                                                 sensorDurationCustomText = days.toString()
                                             },
-                                            label = { Text(stringResource(R.string.settings_sensor_duration_days_fmt, days)) }
+                                            label = stringResource(R.string.settings_sensor_duration_days_fmt, days),
+                                            horizontalPadding = 12.dp,
+                                            verticalPadding = 7.dp
                                         )
                                     }
-                                    FilterChip(
+                                    EasyBolusPillChip(
                                         selected = customExpanded || isCustomDuration,
                                         onClick = { customExpanded = true },
-                                        label = { Text(stringResource(R.string.settings_sensor_duration_custom)) }
+                                        label = stringResource(R.string.settings_sensor_duration_custom),
+                                        horizontalPadding = 12.dp,
+                                        verticalPadding = 7.dp
                                     )
                                 }
                                 if (customExpanded || isCustomDuration) {
@@ -1639,30 +1644,26 @@ fun SettingsScreen(
                                 fontSize = 14.sp
                             )
                             val warnOptions = listOf(0, 1, 3, 6, 12, 24, 48)
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 warnOptions.chunked(4).forEach { rowItems ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         rowItems.forEach { hrs ->
-                                            FilterChip(
+                                            EasyBolusPillChip(
                                                 selected = sensorExpiryWarnHours == hrs,
                                                 onClick = {
                                                     sensorExpiryWarnHours = hrs
                                                     if (hrs > 0) ensureNotificationPermission()
                                                 },
-                                                label = {
-                                                    Text(
-                                                        text = if (hrs == 0) {
-                                                            stringResource(R.string.settings_sensor_warn_off)
-                                                        } else {
-                                                            stringResource(R.string.settings_sensor_warn_hours_fmt, hrs)
-                                                        },
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
+                                                label = if (hrs == 0) {
+                                                    stringResource(R.string.settings_sensor_warn_off)
+                                                } else {
+                                                    stringResource(R.string.settings_sensor_warn_hours_fmt, hrs)
                                                 },
+                                                horizontalPadding = 8.dp,
+                                                verticalPadding = 7.dp,
                                                 modifier = Modifier.weight(1f)
                                             )
                                         }
@@ -1792,19 +1793,15 @@ fun SettingsScreen(
                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
                                             pair.forEach { (days, labelRes) ->
-                                                FilterChip(
+                                                EasyBolusPillChip(
                                                     selected = backupReminderIntervalDays == days,
                                                     onClick = {
                                                         backupReminderIntervalDays = days
                                                         onSaveSettings(buildCurrentSettings())
                                                     },
-                                                    label = {
-                                                        Text(
-                                                            text = stringResource(labelRes),
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis
-                                                        )
-                                                    },
+                                                    label = stringResource(labelRes),
+                                                    horizontalPadding = 12.dp,
+                                                    verticalPadding = 7.dp,
                                                     modifier = Modifier.weight(1f)
                                                 )
                                             }
@@ -1974,15 +1971,13 @@ fun SettingsScreen(
                                                     )
                                                 }
                                             }
-                                            FilterChip(
+                                            EasyBolusPillChip(
                                                 selected = showRaw,
                                                 onClick = { showRaw = !showRaw },
-                                                label = {
-                                                    Text(
-                                                        text = if (showRaw) "Kompakt" else "Rohdaten",
-                                                        fontSize = 11.sp
-                                                    )
-                                                }
+                                                label = if (showRaw) "Kompakt" else "Rohdaten",
+                                                horizontalPadding = 10.dp,
+                                                verticalPadding = 5.dp,
+                                                fontSize = 11.sp
                                             )
                                         }
 

@@ -1,3 +1,3 @@
-- Lücke/Balken über der Navigationsleiste entfernt
-- Akzentfarbe unter "Darstellung" frei wählbar (Systemfarbe oder 7 Farbpresets)
-- Einheitliche Überschriften & Design-Abstände (ohne Zurück-Pfeil auf der Einstellungs-Hauptseite, mit Tagebuch-Überschrift und mehr Luft in der TIR-Card)
+- Einheitliche flache Pill-Chips ohne Rahmen und ohne eckigen Klick-Effekt in der gesamten App
+- Dashboard: neue Überschrift "Übersicht", kompaktere Chart-Card (~65 % Höhe) und mehr Platz für den Schritte-Chart
+- Einheitliche Überschrift-Höhe auf allen 4 Tabs (CSV-Export aus Tagebuch-Header entfernt, weiterhin in Einstellungen)

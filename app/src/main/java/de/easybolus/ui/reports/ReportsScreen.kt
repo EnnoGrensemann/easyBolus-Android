@@ -130,7 +130,7 @@ fun ReportsScreen(
                 .padding(
                     start = if (onBack != null) 8.dp else 16.dp,
                     end = 16.dp,
-                    top = 12.dp,
+                    top = 10.dp,
                     bottom = 4.dp
                 ),
             verticalAlignment = Alignment.CenterVertically

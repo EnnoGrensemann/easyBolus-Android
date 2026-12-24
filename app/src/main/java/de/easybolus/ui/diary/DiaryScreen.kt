@@ -68,6 +68,7 @@ import de.easybolus.data.local.TrendArrow
 import de.easybolus.data.settings.GlucoseUnit
 import de.easybolus.domain.GlucoseFormatter
 import de.easybolus.notification.PendingSplitBolus
+import de.easybolus.ui.components.EasyBolusPillChip
 import de.easybolus.ui.theme.BasalMarkerPurple
 import de.easybolus.ui.theme.BgLowRed
 import de.easybolus.ui.theme.BolusMarkerBlue
@@ -140,33 +141,22 @@ fun DiaryScreen(
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
     ) {
-        // Einheitliche Kopfzeile (Tagebuch + Export)
+        // Einheitliche Kopfzeile (Tagebuch)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = stringResource(R.string.nav_diary),
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Normal,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.weight(1f)
+                color = MaterialTheme.colorScheme.onBackground
             )
-            IconButton(
-                onClick = onExportCsv,
-                enabled = entries.isNotEmpty()
-            ) {
-                Icon(
-                    imageVector = Icons.Default.FileDownload,
-                    contentDescription = stringResource(R.string.diary_export_cd),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
         }
 
-        // Filter-Pills (voll abgerundet nach DESIGN.md)
+        // Flache Filter-Pills ohne Rahmen
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -174,18 +164,18 @@ fun DiaryScreen(
                 .padding(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            FilterChip(
+            EasyBolusPillChip(
                 selected = activeFilter == null,
                 onClick = { activeFilter = null },
-                label = { Text(stringResource(R.string.filter_all)) },
-                shape = RoundedCornerShape(50)
+                label = stringResource(R.string.filter_all),
+                unselectedColor = MaterialTheme.colorScheme.surface
             )
             DiaryEntryType.entries.filter { it != DiaryEntryType.NOTE }.forEach { type ->
-                FilterChip(
+                EasyBolusPillChip(
                     selected = activeFilter == type,
                     onClick = { activeFilter = if (activeFilter == type) null else type },
-                    label = { Text(diaryTypeLabel(type)) },
-                    shape = RoundedCornerShape(50)
+                    label = diaryTypeLabel(type),
+                    unselectedColor = MaterialTheme.colorScheme.surface
                 )
             }
         }

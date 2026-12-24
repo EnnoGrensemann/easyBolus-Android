@@ -4,6 +4,7 @@
 
     <!-- Navigation -->
     <string name="nav_home">Dashboard</string>
+    <string name="home_overview_title">Overview</string>
     <string name="nav_diary">Diary</string>
     <string name="nav_settings">Settings</string>
     <string name="fab_entry">Entry</string>

@@ -62,6 +62,7 @@ import de.easybolus.domain.PredictionKind
 import de.easybolus.domain.PredictionStatus
 import de.easybolus.domain.TargetRangePrediction
 import de.easybolus.ui.HomeUiState
+import de.easybolus.ui.components.EasyBolusPillChip
 import de.easybolus.ui.PeriodStats
 import de.easybolus.ui.StatsPeriod
 import de.easybolus.ui.theme.BgHighOrange
@@ -96,8 +97,22 @@ fun HomeScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
-            .padding(top = 8.dp)
     ) {
+        // Einheitliche Kopfzeile
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.home_overview_title),
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Normal,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+        }
+
         // 1. Live-Werte-Karte
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -261,12 +276,12 @@ fun HomeScreen(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // 3. Dual-Axis Chart
+        // 3. Dual-Axis Chart (kompakte ~65 % Höhe, damit unten Platz bleibt)
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             shape = RoundedCornerShape(20.dp),
             modifier = Modifier
-                .weight(1f)
+                .weight(0.65f)
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)
         ) {
@@ -306,7 +321,7 @@ fun HomeScreen(
                         showActivityInside = !showSeparate,
                         viewport = chartViewport,
                         modifier = Modifier
-                            .weight(1f)
+                            .weight(if (showSeparate) 0.68f else 1f)
                             .fillMaxWidth()
                             .padding(horizontal = 4.dp, vertical = 4.dp)
                     )
@@ -321,7 +336,7 @@ fun HomeScreen(
                             viewport = chartViewport,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(88.dp)
+                                .weight(0.32f)
                                 .padding(horizontal = 4.dp, vertical = 2.dp)
                         )
                     }
@@ -329,8 +344,7 @@ fun HomeScreen(
             }
         }
 
-        // Etwas Abstand für den mittig überstehenden "+"-Button in der Navigationsleiste
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.weight(0.35f))
     }
 
     if (showManualBgDialog) {
@@ -473,27 +487,14 @@ private fun StatsSummaryCard(
                             StatsPeriod.HOURS_24 -> stringResource(R.string.period_24h)
                             else -> ""
                         }
-                        Surface(
-                            color = if (active) {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.surfaceVariant
-                            },
-                            shape = RoundedCornerShape(50),
-                            modifier = Modifier.clickable { onSelectPeriod(period) }
-                        ) {
-                            Text(
-                                text = label,
-                                color = if (active) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                fontSize = 11.sp,
-                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
+                        EasyBolusPillChip(
+                            selected = active,
+                            onClick = { onSelectPeriod(period) },
+                            label = label,
+                            horizontalPadding = 10.dp,
+                            verticalPadding = 4.dp,
+                            fontSize = 11.sp
+                        )
                     }
                 }
             }
