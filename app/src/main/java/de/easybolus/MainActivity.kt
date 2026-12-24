@@ -6,23 +6,26 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -33,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -188,68 +192,93 @@ private fun EasyBolusRoot(
     EasyBolusTheme(themeMode = settings.themeMode) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
-            floatingActionButton = {
-                if (currentScreen == AppScreen.HOME) {
-                    ExtendedFloatingActionButton(
+            bottomBar = {
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                        shadowElevation = 8.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .height(56.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val activeTint = MaterialTheme.colorScheme.onSurface
+                            val inactiveTint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+
+                            IconButton(
+                                onClick = { currentScreen = AppScreen.HOME },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Home,
+                                    contentDescription = stringResource(R.string.nav_home),
+                                    tint = if (currentScreen == AppScreen.HOME) activeTint else inactiveTint,
+                                    modifier = Modifier.size(25.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = { currentScreen = AppScreen.DIARY },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.MenuBook,
+                                    contentDescription = stringResource(R.string.nav_diary),
+                                    tint = if (currentScreen == AppScreen.DIARY) activeTint else inactiveTint,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.weight(1f))
+                            IconButton(
+                                onClick = { currentScreen = AppScreen.REPORTS },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.BarChart,
+                                    contentDescription = stringResource(R.string.reports_title),
+                                    tint = if (currentScreen == AppScreen.REPORTS) activeTint else inactiveTint,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = { currentScreen = AppScreen.SETTINGS },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Settings,
+                                    contentDescription = stringResource(R.string.nav_settings),
+                                    tint = if (currentScreen == AppScreen.SETTINGS) activeTint else inactiveTint,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Surface(
                         onClick = { showBolusSheet = true },
-                        icon = {
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color(0xFF1A73E8),
+                        contentColor = Color.White,
+                        shadowElevation = 6.dp,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .padding(bottom = 16.dp)
+                            .size(54.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Default.Add,
-                                contentDescription = stringResource(R.string.fab_entry_cd)
-                            )
-                        },
-                        text = { Text(stringResource(R.string.fab_entry)) },
-                        shape = RoundedCornerShape(16.dp),
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        elevation = FloatingActionButtonDefaults.elevation(
-                            defaultElevation = 3.dp,
-                            pressedElevation = 6.dp
-                        )
-                    )
-                }
-            },
-            bottomBar = {
-                if (currentScreen != AppScreen.SETTINGS) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainer
-                    ) {
-                        NavigationBar(
-                            containerColor = Color.Transparent,
-                            windowInsets = WindowInsets(0),
-                            modifier = Modifier
-                                .navigationBarsPadding()
-                                .height(56.dp)
-                        ) {
-                            NavigationBarItem(
-                                selected = currentScreen == AppScreen.HOME,
-                                onClick = { currentScreen = AppScreen.HOME },
-                                icon = {
-                                    Icon(
-                                        Icons.Default.Home,
-                                        contentDescription = stringResource(R.string.nav_home)
-                                    )
-                                }
-                            )
-                            NavigationBarItem(
-                                selected = currentScreen == AppScreen.DIARY,
-                                onClick = { currentScreen = AppScreen.DIARY },
-                                icon = {
-                                    Icon(
-                                        Icons.AutoMirrored.Filled.MenuBook,
-                                        contentDescription = stringResource(R.string.nav_diary)
-                                    )
-                                }
-                            )
-                            NavigationBarItem(
-                                selected = currentScreen == AppScreen.REPORTS,
-                                onClick = { currentScreen = AppScreen.REPORTS },
-                                icon = {
-                                    Icon(
-                                        Icons.Default.BarChart,
-                                        contentDescription = stringResource(R.string.reports_title)
-                                    )
-                                }
+                                contentDescription = stringResource(R.string.fab_entry_cd),
+                                modifier = Modifier.size(28.dp)
                             )
                         }
                     }
@@ -310,7 +339,7 @@ private fun EasyBolusRoot(
                     onClearJugglucoRawLog = { viewModel.clearJugglucoRawLog() },
                     onCheckForUpdates = { viewModel.checkForUpdates(manual = true) },
                     onTriggerUpdateInstall = { viewModel.reopenUpdateDialog() },
-                    modifier = Modifier.fillMaxSize()
+                    modifier = bottomModifier
                 )
             }
         }

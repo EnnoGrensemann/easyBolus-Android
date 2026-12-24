@@ -1,1 +1,3 @@
-- Fix: Sensorlaufzeit und Vorwarnzeit werden in den Einstellungen nun zuverlässig gespeichert
+- Neue angedockte Navigationsleiste mit Einstellungen-Tab und mittig herausragendem "+"-Button für Einträge
+- Zahnrad-Icon oben rechts und separater "+ Eintrag"-Button unten rechts auf dem Dashboard entfernt
+- Dark-Mode-Farben angepasst: dunklerer Hintergrund mit leicht helleren, abgesetzten Cards und Navigationsleiste

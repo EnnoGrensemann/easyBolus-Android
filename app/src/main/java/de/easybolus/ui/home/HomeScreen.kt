@@ -96,28 +96,8 @@ fun HomeScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
+            .padding(top = 8.dp)
     ) {
-        // 0. Dezentes Einstellungen-Icon oben rechts (nur auf dem Dashboard)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 12.dp, end = 6.dp, top = 2.dp, bottom = 2.dp),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(
-                onClick = onOpenSettings,
-                modifier = Modifier.size(40.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Settings,
-                    contentDescription = stringResource(R.string.nav_settings),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-        }
-
         // 1. Live-Werte-Karte
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -349,8 +329,8 @@ fun HomeScreen(
             }
         }
 
-        // Platz für den "+ Eintrag"-FAB rechts unten (Chart endet exakt an derselben Stelle)
-        Spacer(modifier = Modifier.height(84.dp))
+        // Etwas Abstand für den mittig überstehenden "+"-Button in der Navigationsleiste
+        Spacer(modifier = Modifier.height(18.dp))
     }
 
     if (showManualBgDialog) {
