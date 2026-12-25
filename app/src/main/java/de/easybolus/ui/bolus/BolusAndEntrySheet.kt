@@ -1061,8 +1061,6 @@ private fun BreakdownRow(label: String, value: Double, ieUnit: String) {
 }
 
 private enum class QuickEntryMode {
-    CARBS_AND_BOLUS,
-    GLUCOSE,
     CARBS,
     BOLUS,
     BASAL,
@@ -1080,7 +1078,6 @@ private fun QuickEntryTab(
 ) {
     val context = LocalContext.current
     val locale = Locale.getDefault()
-    val unitLabel = GlucoseFormatter.unitLabel(glucoseUnit)
     val ieUnit = stringResource(R.string.unit_ie)
 
     val initialCal = remember { Calendar.getInstance() }
@@ -1088,10 +1085,8 @@ private fun QuickEntryTab(
     var selectedMinute by remember { mutableIntStateOf(initialCal.get(Calendar.MINUTE)) }
     var isYesterday by remember { mutableStateOf(false) }
 
-    var selectedMode by remember { mutableStateOf(QuickEntryMode.CARBS_AND_BOLUS) }
+    var selectedMode by remember { mutableStateOf(QuickEntryMode.CARBS) }
     var valueInput by remember { mutableStateOf("") }
-    var carbsInput by remember { mutableStateOf("") }
-    var bolusInput by remember { mutableStateOf("") }
     var carbSpeed by remember { mutableStateOf(CarbSpeed.NORMAL) }
     var noteInput by remember { mutableStateOf("") }
     var showNoteField by remember { mutableStateOf(false) }
@@ -1116,8 +1111,6 @@ private fun QuickEntryTab(
         QuickEntryMode.entries.forEach { mode ->
             val selected = selectedMode == mode
             val modeLabel = when (mode) {
-                QuickEntryMode.CARBS_AND_BOLUS -> stringResource(R.string.mode_carbs_and_bolus)
-                QuickEntryMode.GLUCOSE -> stringResource(R.string.mode_bg)
                 QuickEntryMode.CARBS -> stringResource(R.string.type_carbs)
                 QuickEntryMode.BOLUS -> stringResource(R.string.type_bolus)
                 QuickEntryMode.BASAL -> stringResource(R.string.type_basal)
@@ -1140,8 +1133,6 @@ private fun QuickEntryTab(
                         } else {
                             ""
                         }
-                        carbsInput = ""
-                        bolusInput = ""
                     }
             ) {
                 Row(
@@ -1235,43 +1226,6 @@ private fun QuickEntryTab(
     Spacer(modifier = Modifier.height(14.dp))
 
     when (selectedMode) {
-        QuickEntryMode.CARBS_AND_BOLUS -> {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SoftFilledTextField(
-                    value = carbsInput,
-                    onValueChange = { carbsInput = it },
-                    label = stringResource(R.string.label_carbs_g),
-                    keyboardType = KeyboardType.Decimal,
-                    modifier = Modifier.weight(1f)
-                )
-                CarbSpeedSelector(
-                    selected = carbSpeed,
-                    onSelect = { carbSpeed = it }
-                )
-            }
-            Spacer(modifier = Modifier.height(10.dp))
-            SoftFilledTextField(
-                value = bolusInput,
-                onValueChange = { bolusInput = it },
-                label = stringResource(R.string.label_bolus_unit, ieUnit),
-                keyboardType = KeyboardType.Decimal,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-        }
-        QuickEntryMode.GLUCOSE -> {
-            SoftFilledTextField(
-                value = valueInput,
-                onValueChange = { valueInput = it },
-                label = stringResource(R.string.label_bg_unit, unitLabel),
-                keyboardType = if (glucoseUnit == GlucoseUnit.MG_DL) KeyboardType.Number else KeyboardType.Decimal,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-        }
         QuickEntryMode.CARBS -> {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1292,7 +1246,7 @@ private fun QuickEntryTab(
             Spacer(modifier = Modifier.height(12.dp))
         }
         QuickEntryMode.NOTE -> Unit
-        else -> {
+        QuickEntryMode.BOLUS, QuickEntryMode.BASAL -> {
             val label = when (selectedMode) {
                 QuickEntryMode.BOLUS -> stringResource(R.string.label_bolus_unit, ieUnit)
                 QuickEntryMode.BASAL -> stringResource(R.string.label_basal_unit, ieUnit)
@@ -1309,7 +1263,7 @@ private fun QuickEntryTab(
         }
     }
 
-    if (selectedMode == QuickEntryMode.NOTE || (selectedMode != QuickEntryMode.GLUCOSE && (showNoteField || noteInput.isNotBlank()))) {
+    if (selectedMode == QuickEntryMode.NOTE || showNoteField || noteInput.isNotBlank()) {
         SoftFilledTextField(
             value = noteInput,
             onValueChange = { noteInput = it },
@@ -1320,7 +1274,7 @@ private fun QuickEntryTab(
             singleLine = selectedMode != QuickEntryMode.NOTE,
             modifier = Modifier.fillMaxWidth()
         )
-    } else if (selectedMode != QuickEntryMode.GLUCOSE) {
+    } else {
         Surface(
             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
             shape = RoundedCornerShape(50),
@@ -1344,19 +1298,6 @@ private fun QuickEntryTab(
         onClick = {
             val ts = buildTimestampMillis()
             when (selectedMode) {
-                QuickEntryMode.CARBS_AND_BOLUS -> {
-                    val carbs = carbsInput.replace(',', '.').toDoubleOrNull() ?: 0.0
-                    val bolus = bolusInput.replace(',', '.').toDoubleOrNull() ?: 0.0
-                    if (carbs > 0.0 || bolus > 0.0) {
-                        onSaveCombo(bolus, carbs, noteInput, ts, carbSpeed)
-                    }
-                }
-                QuickEntryMode.GLUCOSE -> {
-                    val mgDl = GlucoseFormatter.parseToMgDl(valueInput, glucoseUnit)
-                    if (mgDl != null) {
-                        onSaveGlucose(mgDl, ts)
-                    }
-                }
                 QuickEntryMode.BOLUS -> {
                     val num = valueInput.replace(',', '.').toDoubleOrNull()
                     if ((num ?: 0.0) > 0.0) onSave(DiaryEntryType.BOLUS, num, null, null, noteInput, ts, null)

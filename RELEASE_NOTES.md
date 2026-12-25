@@ -1,2 +1,2 @@
-- Prognose-Meldungen sind jetzt kurz und einzeilig (mit Grenzwerten wie "< 70" / "> 180")
-- Hauptchart behält feste Größe; separater Schritte-Chart hängt sich darunter an
+- Einstellungen werden jetzt automatisch bei jeder Änderung gespeichert (ohne "Einstellungen speichern"-Button)
+- Schnell-Eintrag aufgeräumt: "KH + IE" und "BZ" entfernt (nur noch KH, Bolus, Basal und Notiz)

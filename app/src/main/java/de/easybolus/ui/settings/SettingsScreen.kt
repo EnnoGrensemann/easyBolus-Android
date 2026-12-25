@@ -166,19 +166,21 @@ fun SettingsScreen(
         }.getOrNull().orEmpty().ifBlank { "1.1.0" }
     }
 
-    var glucoseUnit by remember(settings) { mutableStateOf(settings.glucoseUnit) }
-    var themeMode by remember(settings) { mutableStateOf(settings.themeMode) }
-    var accentColor by remember(settings) { mutableStateOf(settings.accentColor) }
-    var widgetTransparency by remember(settings) { mutableIntStateOf(settings.widgetTransparencyPercent) }
-    var jugglucoEnabled by remember(settings) { mutableStateOf(settings.jugglucoEnabled) }
+    var lastSavedByUs by remember { mutableStateOf<UserSettings?>(null) }
 
-    var carbFactorMode by remember(settings) { mutableStateOf(settings.carbFactorMode) }
-    var carbRatio by remember(settings) {
+    var glucoseUnit by remember { mutableStateOf(settings.glucoseUnit) }
+    var themeMode by remember { mutableStateOf(settings.themeMode) }
+    var accentColor by remember { mutableStateOf(settings.accentColor) }
+    var widgetTransparency by remember { mutableIntStateOf(settings.widgetTransparencyPercent) }
+    var jugglucoEnabled by remember { mutableStateOf(settings.jugglucoEnabled) }
+
+    var carbFactorMode by remember { mutableStateOf(settings.carbFactorMode) }
+    var carbRatio by remember {
         mutableStateOf(CarbFactorFormatter.formatInput(settings.carbRatio, settings.carbFactorMode))
     }
-    var useHourlyCarbRatio by remember(settings) { mutableStateOf(settings.useHourlyCarbRatio) }
+    var useHourlyCarbRatio by remember { mutableStateOf(settings.useHourlyCarbRatio) }
     var hourlyExpanded by remember { mutableStateOf(false) }
-    val hourlyCarbRatios = remember(settings) {
+    val hourlyCarbRatios = remember {
         mutableStateListOf<String>().apply {
             for (h in 0 until 24) {
                 val gPerIe = settings.hourlyCarbRatios.getOrNull(h) ?: settings.carbRatio
@@ -187,76 +189,119 @@ fun SettingsScreen(
         }
     }
 
-    var isf by remember(settings) {
+    var isf by remember {
         mutableStateOf(GlucoseFormatter.formatFactorInput(settings.isf, settings.glucoseUnit))
     }
-    var targetBg by remember(settings) {
+    var targetBg by remember {
         mutableStateOf(GlucoseFormatter.formatInputValue(settings.targetBg, settings.glucoseUnit))
     }
-    var rangeMin by remember(settings) {
+    var rangeMin by remember {
         mutableStateOf(GlucoseFormatter.formatInputValue(settings.targetRangeMin, settings.glucoseUnit))
     }
-    var rangeMax by remember(settings) {
+    var rangeMax by remember {
         mutableStateOf(GlucoseFormatter.formatInputValue(settings.targetRangeMax, settings.glucoseUnit))
     }
-    var diaHours by remember(settings) { mutableStateOf(formatCleanDecimal(settings.diaHours)) }
-    var insulinType by remember(settings) { mutableStateOf(settings.insulinType) }
-    var penStep by remember(settings) { mutableStateOf(settings.penStepSize) }
-    var defaultBasal by remember(settings) {
+    var diaHours by remember { mutableStateOf(formatCleanDecimal(settings.diaHours)) }
+    var insulinType by remember { mutableStateOf(settings.insulinType) }
+    var penStep by remember { mutableStateOf(settings.penStepSize) }
+    var defaultBasal by remember {
         mutableStateOf(if (settings.defaultBasalUnits > 0.0) formatCleanDecimal(settings.defaultBasalUnits) else "")
     }
-    var basalReminderEnabled by remember(settings) {
+    var basalReminderEnabled by remember {
         mutableStateOf(settings.basalReminderEnabled)
     }
-    var basalReminderSchedule by remember(settings) {
+    var basalReminderSchedule by remember {
         mutableStateOf(settings.basalReminderSchedule)
     }
 
-    var persistentNotificationEnabled by remember(settings) {
+    var persistentNotificationEnabled by remember {
         mutableStateOf(settings.persistentNotificationEnabled)
     }
-    var correctionAlertEnabled by remember(settings) {
+    var correctionAlertEnabled by remember {
         mutableStateOf(settings.correctionAlertEnabled)
     }
-    var correctionMinUnits by remember(settings) {
+    var correctionMinUnits by remember {
         mutableStateOf(formatCleanDecimal(settings.correctionAlertMinUnits))
     }
-    var correctionWaitMinutes by remember(settings) {
+    var correctionWaitMinutes by remember {
         mutableStateOf(settings.correctionAlertWaitMinutes.toString())
     }
-    var defaultSplitPart1Percent by remember(settings) {
+    var defaultSplitPart1Percent by remember {
         mutableIntStateOf(settings.defaultSplitPart1Percent)
     }
-    var healthConnectEnabled by remember(settings) {
+    var healthConnectEnabled by remember {
         mutableStateOf(settings.healthConnectEnabled)
     }
-    var activityLightReductionPercent by remember(settings) {
+    var activityLightReductionPercent by remember {
         mutableIntStateOf(settings.activityLightReductionPercent)
     }
-    var activityIntenseReductionPercent by remember(settings) {
+    var activityIntenseReductionPercent by remember {
         mutableIntStateOf(settings.activityIntenseReductionPercent)
     }
-    var activityChartMode by remember(settings) {
+    var activityChartMode by remember {
         mutableStateOf(settings.activityChartMode)
     }
-    var glucoseRangeDisplayMode by remember(settings) {
+    var glucoseRangeDisplayMode by remember {
         mutableStateOf(settings.glucoseRangeDisplayMode)
     }
-    var backupReminderEnabled by remember(settings) {
+    var backupReminderEnabled by remember {
         mutableStateOf(settings.backupReminderEnabled)
     }
-    var backupReminderIntervalDays by remember(settings) {
+    var backupReminderIntervalDays by remember {
         mutableIntStateOf(settings.backupReminderIntervalDays)
     }
-    var sensorDurationDays by remember(settings) {
+    var sensorDurationDays by remember {
         mutableIntStateOf(settings.sensorDurationDays)
     }
-    var sensorDurationCustomText by remember(settings) {
+    var sensorDurationCustomText by remember {
         mutableStateOf(settings.sensorDurationDays.toString())
     }
-    var sensorExpiryWarnHours by remember(settings) {
+    var sensorExpiryWarnHours by remember {
         mutableIntStateOf(settings.sensorExpiryWarnHours)
     }
+
+    LaunchedEffect(settings) {
+        if (lastSavedByUs == settings) return@LaunchedEffect
+        glucoseUnit = settings.glucoseUnit
+        themeMode = settings.themeMode
+        accentColor = settings.accentColor
+        widgetTransparency = settings.widgetTransparencyPercent
+        jugglucoEnabled = settings.jugglucoEnabled
+        carbFactorMode = settings.carbFactorMode
+        carbRatio = CarbFactorFormatter.formatInput(settings.carbRatio, settings.carbFactorMode)
+        useHourlyCarbRatio = settings.useHourlyCarbRatio
+        for (h in 0 until 24) {
+            val gPerIe = settings.hourlyCarbRatios.getOrNull(h) ?: settings.carbRatio
+            val formatted = CarbFactorFormatter.formatInput(gPerIe, settings.carbFactorMode)
+            if (h < hourlyCarbRatios.size) hourlyCarbRatios[h] = formatted else hourlyCarbRatios.add(formatted)
+        }
+        isf = GlucoseFormatter.formatFactorInput(settings.isf, settings.glucoseUnit)
+        targetBg = GlucoseFormatter.formatInputValue(settings.targetBg, settings.glucoseUnit)
+        rangeMin = GlucoseFormatter.formatInputValue(settings.targetRangeMin, settings.glucoseUnit)
+        rangeMax = GlucoseFormatter.formatInputValue(settings.targetRangeMax, settings.glucoseUnit)
+        diaHours = formatCleanDecimal(settings.diaHours)
+        insulinType = settings.insulinType
+        penStep = settings.penStepSize
+        defaultBasal = if (settings.defaultBasalUnits > 0.0) formatCleanDecimal(settings.defaultBasalUnits) else ""
+        basalReminderEnabled = settings.basalReminderEnabled
+        basalReminderSchedule = settings.basalReminderSchedule
+        persistentNotificationEnabled = settings.persistentNotificationEnabled
+        correctionAlertEnabled = settings.correctionAlertEnabled
+        correctionMinUnits = formatCleanDecimal(settings.correctionAlertMinUnits)
+        correctionWaitMinutes = settings.correctionAlertWaitMinutes.toString()
+        defaultSplitPart1Percent = settings.defaultSplitPart1Percent
+        healthConnectEnabled = settings.healthConnectEnabled
+        activityLightReductionPercent = settings.activityLightReductionPercent
+        activityIntenseReductionPercent = settings.activityIntenseReductionPercent
+        activityChartMode = settings.activityChartMode
+        glucoseRangeDisplayMode = settings.glucoseRangeDisplayMode
+        backupReminderEnabled = settings.backupReminderEnabled
+        backupReminderIntervalDays = settings.backupReminderIntervalDays
+        sensorDurationDays = settings.sensorDurationDays
+        sensorDurationCustomText = settings.sensorDurationDays.toString()
+        sensorExpiryWarnHours = settings.sensorExpiryWarnHours
+    }
+
     var healthConnectStatus by remember {
         mutableStateOf(HealthConnectStatus.UNAVAILABLE)
     }
@@ -353,6 +398,15 @@ fun SettingsScreen(
             sensorExpiryWarnHours = sensorExpiryWarnHours.coerceIn(0, 72),
             accentColor = accentColor
         )
+    }
+
+    val currentBuiltSettings = buildCurrentSettings()
+    LaunchedEffect(currentBuiltSettings) {
+        if (currentBuiltSettings != settings) {
+            kotlinx.coroutines.delay(200)
+            lastSavedByUs = currentBuiltSettings
+            onSaveSettings(currentBuiltSettings)
+        }
     }
 
     BackHandler {
@@ -2093,33 +2147,6 @@ fun SettingsScreen(
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
-            }
-
-            if (activeCategory != SettingsCategory.BACKUP &&
-                activeCategory != SettingsCategory.NERDS &&
-                activeCategory != SettingsCategory.UPDATE
-            ) {
-                Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 2.dp
-                ) {
-                    Button(
-                        onClick = {
-                            onSaveSettings(buildCurrentSettings())
-                            Toast.makeText(context, savedToastText, Toast.LENGTH_SHORT).show()
-                        },
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 12.dp)
-                            .height(48.dp)
-                    ) {
-                        Text(stringResource(R.string.btn_save_settings), fontWeight = FontWeight.SemiBold)
-                    }
-                }
-            } else {
-                Spacer(modifier = Modifier.navigationBarsPadding())
             }
         }
     }
